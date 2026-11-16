@@ -189,6 +189,7 @@ export interface IClient extends ClientActionsTemplate, ClientExtensions {
 	lastX: number;
 	lastY: number;
 	lastTime: number;
+	lastMoveTime: number;
 	lastVX: number;
 	lastVY: number;
 

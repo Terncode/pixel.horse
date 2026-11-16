@@ -136,6 +136,7 @@ export function createClient(
 	client.lastX = pony.x;
 	client.lastY = pony.y;
 	client.lastTime = 0;
+	client.lastMoveTime = 0;
 	client.lastVX = 0;
 	client.lastVY = 0;
 	client.lastMapSwitch = 0;
