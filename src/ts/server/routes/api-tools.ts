@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import fs from 'fs';
 import * as path from 'path';
-import { repeat } from 'lodash';
+import { times } from 'lodash';
 import { randomString } from '../../common/stringUtils';
-import { execAsync } from '../serverUtils';
-import { offline as createOffline, handleJSON, auth } from '../requestUtils';
+import { execFileAsync } from '../serverUtils';
+import { offline as createOffline, handleJSON, handleError, auth, limit } from '../requestUtils';
 import * as paths from '../paths';
 import { findAllCharacters, IAccount } from '../db';
 import { createGetAccountCharacters } from '../api/account';
@@ -13,6 +13,15 @@ import { World } from '../world';
 import { ToolsMapInfo } from '../../components/tools/tools-map/tools-map';
 import { flatten } from '../../common/utils';
 import { serializeMap } from '../serverMap';
+
+function isValidAnimationFileName(name: unknown): name is string {
+	return typeof name === 'string' && /^[a-z0-9]{10}(\.png|\.gif)?$/.test(name);
+}
+
+function toIntInRange(value: unknown, defaultValue: number, min: number, max: number) {
+	const number = typeof value === 'number' ? value : (typeof value === 'string' ? parseInt(value, 10) : NaN);
+	return isFinite(number) ? Math.min(Math.max(Math.floor(number), min), max) : defaultValue;
+}
 
 export default function (server: ServerConfig, settings: Settings, world: World | undefined) {
 	const offline = createOffline(settings);
@@ -25,38 +34,62 @@ export default function (server: ServerConfig, settings: Settings, world: World 
 	});
 
 	app.get<{ id: string }>('/animation/:id', offline, (req, res) => {
-		const filePath = path.join(paths.store, req.params.id);
+		const id = req.params.id;
 
-		res.sendFile(filePath);
+		if (!isValidAnimationFileName(id)) {
+			res.sendStatus(404);
+			return;
+		}
+
+		res.sendFile(id, { root: paths.store }, error => {
+			if (error && !res.headersSent) {
+				res.sendStatus(404);
+			}
+		});
 	});
 
-	app.post('/animation', offline, (req, res) => {
+	app.post('/animation', offline, limit(30, 60), (req, res) => {
+		const animation = req.body.animation;
+
+		if (!animation || typeof animation !== 'object') {
+			res.sendStatus(400);
+			return;
+		}
+
 		const name = randomString(10);
 		const filePath = path.join(paths.store, name);
 
-		fs.writeFileAsync(filePath, req.body.animation, 'utf8')
-			.then(() => res.send({ name }));
+		fs.writeFileAsync(filePath, JSON.stringify(animation), 'utf8')
+			.then(() => res.send({ name }))
+			.catch(handleError(server, req, res));
 	});
 
-	app.post('/animation-gif', offline, (req, res) => {
-		const image: string = req.body.image;
-		const width: number = req.body.width || 80;
-		const height: number = req.body.height || 80;
-		const fps: number = req.body.fps || 24;
-		const remove: number = req.body.remove || 0;
+	app.post('/animation-gif', offline, limit(30, 60), (req, res) => {
+		const image = req.body.image;
+		const width = toIntInRange(req.body.width, 80, 1, 4096);
+		const height = toIntInRange(req.body.height, 80, 1, 4096);
+		const fps = toIntInRange(req.body.fps, 24, 1, 100);
+		const remove = toIntInRange(req.body.remove, 0, 0, 1000);
+
+		if (typeof image !== 'string' || !/^data:image\/(png|gif);base64,/.test(image)) {
+			res.sendStatus(400);
+			return;
+		}
 
 		const name = randomString(10);
 		const filePath = path.join(paths.store, name + '.png');
-		const header = 'data:image/gif;base64,';
-		const buffer = Buffer.from(image.substr(header.length), 'base64');
+		const buffer = Buffer.from(image.substr(image.indexOf(',') + 1), 'base64');
 		const magick = /^win/.test(process.platform) ? 'magick' : 'convert';
-		const command = `${magick} -dispose Background -delay ${100 / fps} -loop 0 "${filePath}" -crop ${width}x${height} `
-			+ `+repage${repeat(' +delete', remove)} "${filePath.replace(/png$/, 'gif')}"`;
-		console.log('executing ' + command);
+		const args = [
+			'-dispose', 'Background', '-delay', `${100 / fps}`, '-loop', '0', filePath,
+			'-crop', `${width}x${height}`, '+repage', ...times(remove, () => '+delete'),
+			filePath.replace(/png$/, 'gif'),
+		];
 
 		fs.writeFileAsync(filePath, buffer)
-			.then(() => execAsync(command))
-			.then(() => res.send({ name }));
+			.then(() => execFileAsync(magick, args))
+			.then(() => res.send({ name }))
+			.catch(handleError(server, req, res));
 	});
 
 	app.get('/maps', offline, (_, res) => {

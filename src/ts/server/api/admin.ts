@@ -108,6 +108,7 @@ export async function getChat(search: string, date: string, caseInsensitive: boo
 	const query = search
 		.replace(/\\/g, '\\\\')
 		.replace(/"/g, '\\"')
+		.replace(/`/g, '\\`')
 		.replace(/\./g, '\\.')
 		.replace(/\*/g, '\\*')
 		.replace(/\$/g, '\\*')

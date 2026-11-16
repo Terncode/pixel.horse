@@ -1,5 +1,5 @@
 import fs from 'fs';
-import { exec, ExecOptions } from 'child_process';
+import { exec, execFile, ExecOptions } from 'child_process';
 import { noop } from 'lodash';
 import { Server } from 'ag-sockets';
 import { AccountData, SocialSite, PonyObject, AccountDataFlags } from '../common/interfaces';
@@ -78,6 +78,20 @@ export function toSocialSite({ _id, name, provider, url }: IAuth): SocialSite {
 export function execAsync(command: string, options?: ExecOptions) {
 	return new Promise<{ stdout: string; stderr: string; }>((resolve, reject) => {
 		exec(command, options || {}, (error, stdout, stderr) => {
+			if (error) {
+				reject(error);
+			}
+			else {
+				resolve({ stdout: stdout.toString(), stderr: stderr.toString() });
+			}
+		});
+	});
+}
+
+/* istanbul ignore next */
+export function execFileAsync(file: string, args: string[], options?: ExecOptions) {
+	return new Promise<{ stdout: string; stderr: string; }>((resolve, reject) => {
+		execFile(file, args, options || {}, (error, stdout, stderr) => {
 			if (error) {
 				reject(error);
 			}
