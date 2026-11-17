@@ -815,7 +815,7 @@ describe('chat', () => {
 			const client2 = mockClient();
 			client.party = { clients: [client, client2] } as any;
 
-			sayToParty(client, 'test', MessageType.Party);
+			sayToParty(client, 'test', 'test', MessageType.Party, {});
 
 			expect(client.saysQueue).eql([[client.pony.id, 'test', MessageType.Party]]);
 			expect(client2.saysQueue).eql([[client.pony.id, 'test', MessageType.Party]]);
@@ -827,7 +827,7 @@ describe('chat', () => {
 			client.shadowed = true;
 			client.party = { clients: [client, client2] } as any;
 
-			sayToParty(client, 'test', MessageType.Party);
+			sayToParty(client, 'test', 'test', MessageType.Party, {});
 
 			expect(client.saysQueue).eql([[client.pony.id, 'test', MessageType.Party]]);
 			expect(client2.saysQueue).eql([]);
@@ -836,7 +836,7 @@ describe('chat', () => {
 		it('sends error message to client if not in party', () => {
 			const client = mockClient();
 
-			sayToParty(client, 'test', MessageType.Party);
+			sayToParty(client, 'test', 'test', MessageType.Party, {});
 
 			expect(client.saysQueue).eql([[client.pony.id, `you're not in a party`, MessageType.System]]);
 		});

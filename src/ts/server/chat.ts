@@ -147,7 +147,10 @@ export const createSay =
 				}
 
 				if (isPartyChat(type)) {
-					sayToParty(client, message, think ? MessageType.PartyThinking : MessageType.Party);
+					const messageNoLinks = filterUrls(message);
+					const messageCensored = filterBadWords(messageNoLinks);
+					const partyType = think ? MessageType.PartyThinking : MessageType.Party;
+					sayToParty(client, messageNoLinks, messageCensored, partyType, settings);
 				}
 				else {
 					const friendWhisper = whisper && target !== undefined && isFriend(client, target);
@@ -266,7 +269,9 @@ function sayWhisper(
 	}
 }
 
-function sayToParty(client: IClient, message: string, type: MessageType) {
+function sayToParty(
+	client: IClient, message: string, censoredMessage: string, type: MessageType, settings: GameServerSettings
+) {
 	if (!client.party) {
 		saySystem(client, `you're not in a party`);
 	}
@@ -275,7 +280,13 @@ function sayToParty(client: IClient, message: string, type: MessageType) {
 	}
 	else {
 		for (const c of client.party.clients) {
-			sayTo(c, client.pony, message, type);
+			if (c === client) {
+				sayTo(c, client.pony, message, type);
+			}
+			else if (!isIgnored(c, client) && (c.isMod || !isHiddenBy(c, client))) {
+				const filter = c.accountSettings.filterSwearWords || settings.filterSwears;
+				sayTo(c, client.pony, filter ? censoredMessage : message, type);
+			}
 		}
 	}
 }
@@ -311,7 +322,7 @@ export function sayToOthers(
 		sayWhisper(client, message, message, type, target, settings);
 	}
 	else if (isPartyMessage(type)) {
-		sayToParty(client, message, type);
+		sayToParty(client, message, message, type, settings);
 	}
 	else {
 		sayToEveryone(client, message, message, type, settings);
