@@ -263,6 +263,11 @@ export function authRoutes(
 			const userId = user && user._id.toString();
 			const mergeAccount = (userId && isMerge(userId)) ? userId : undefined;
 			const createAccountOptions = createOptions(req, !!connectOnly, server, settings, checkers);
+
+			if (!createAccountOptions.creationLocked && await isOriginRestricted(createAccountOptions.ip)) {
+				createAccountOptions.creationLocked = true;
+			}
+
 			const auth = await findOrCreateAuth(profile, mergeAccount, createAccountOptions);
 			const account = await findOrCreateAccount(auth, profile, createAccountOptions);
 			const { ip, userAgent } = createAccountOptions;
@@ -391,6 +396,16 @@ const createMockLoginGuard = (server: ServerConfig): RequestHandler => (req, res
 		res.sendStatus(403);
 	}
 };
+
+// lock account creation from origins that are muted, shadowed or banned (cookie lock can be cleared by the user)
+async function isOriginRestricted(ip: string | undefined) {
+	if (!ip) {
+		return false;
+	}
+
+	const origin = await Origin.findOne({ ip }, 'mute shadow ban').lean().exec();
+	return !!origin && (isActive(origin.mute) || isActive(origin.shadow) || isActive(origin.ban));
+}
 
 function createOptions(
 	req: Request, connectOnly: boolean, server: ServerConfig, settings: Settings, checkers: SuspiciousCheckers
