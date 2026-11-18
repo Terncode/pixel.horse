@@ -4,7 +4,8 @@ import { UserError } from '../userError';
 import { InternalGameServerState } from '../../common/adminInterfaces';
 import { JoinResponse } from '../../common/interfaces';
 import { meetsRequirement } from '../../common/accountUtils';
-import { supporterLevel } from '../../common/adminUtils';
+import { supporterLevel, getAge } from '../../common/adminUtils';
+import { MIN_ADULT_AGE } from '../../common/constants';
 import { isServerOffline } from '../serverUtils';
 import { getAccountAlertMessage } from '../accountUtils';
 
@@ -60,6 +61,10 @@ export const createJoinGame =
 				}
 
 				if (!meetsRequirement({ roles: account.roles, supporter: supporterLevel(account), supporterInvited }, server.state.require)) {
+					throw new UserError('Server is restricted');
+				}
+
+				if (server.state.alert === '18+' && !(account.birthdate && getAge(account.birthdate) >= MIN_ADULT_AGE)) {
 					throw new UserError('Server is restricted');
 				}
 
