@@ -30,7 +30,7 @@
     "build": "gulp build",
     "build-sprites": "npm run ts-tools && gulp sprites && npm run build",
     "build-beta": "npm run build -- --beta --tools",
-    "build-fast": "npm run build -- --parallel",
+    "build-fast": "npm run build -- --fast",
     "build-maps": "npm run build -- --maps",
     "build-tools": "npm run build -- --tools",
     "build-debug": "npm run build -- --debug",

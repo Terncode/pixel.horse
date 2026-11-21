@@ -36,7 +36,17 @@ const scripts = [
 
 const max = Math.max(...([...scripts].map(e => e[0].length)));
 function getScripts(args) {
-	const { analyze, main, admin, tools, beta } = args;
+	const { analyze, main, admin, tools, beta, bundle } = args;
+
+	if (bundle) {
+		const found = scripts.filter(s => s[0] === bundle);
+
+		if (!found.length) {
+			throw new Error(`Unknown bundle: ${bundle}`);
+		}
+
+		return found;
+	}
 	if (tools || beta) {
 		return [...scripts];
 	}
