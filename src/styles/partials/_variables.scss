@@ -178,6 +178,8 @@ $form-check-input-checked-color: white;
 $form-check-input-checked-bg-color: $secondary;
 $form-check-input-checked-border-color: $secondary;
 $form-check-input-focus-box-shadow: 0 0 0 3px rgba($focus-color, .5);
+// fixed value, newer sass outputs tint-color() as rgb() with percentages which breaks bootstrap svg data url
+$form-switch-focus-color: #83bfff;
 $form-check-input-disabled-opacity: .5;
 $form-check-label-disabled-opacity: .5;
 

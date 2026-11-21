@@ -4,10 +4,9 @@
 		"target": "es2022",
 		"module": "es2022",
 		"moduleResolution": "bundler",
-		"baseUrl": ".",
 		"preserveConstEnums": false,
     	"paths": {
-			"lodash": ["src/ts/lodash.ts"]
+			"lodash": ["./src/ts/lodash.ts"]
     	}
 	},
 	"files": [

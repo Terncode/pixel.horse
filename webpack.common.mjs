@@ -98,8 +98,11 @@ const config = {
 					{
 						loader: 'sass-loader',
 						options: {
+							api: 'modern',
 							sassOptions: {
-								includePaths: ['src/styles'],
+								loadPaths: ['src/styles'],
+								quietDeps: true,
+								silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function', 'slash-div'],
 							},
 						},
 					},

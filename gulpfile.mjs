@@ -8,7 +8,7 @@ import _ from 'lodash';
 import gulpif from 'gulp-if';
 import rev from 'gulp-rev';
 import gulpSass from 'gulp-sass';
-import  dartSass from 'sass';
+import * as sassEmbedded from 'sass-embedded';
 import shell from 'gulp-shell';
 import cssnano from 'gulp-cssnano';
 import imagemin, { mozjpeg, optipng, gifsicle, svgo } from 'gulp-imagemin';
@@ -29,7 +29,7 @@ const stamp = Math.floor(Math.random() * 0xffffffff);
 const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
 const HASH = _.range(0, 10).map(() => chars[Math.floor(Math.random() * chars.length)]).join('');
 
-const sass = gulpSass(dartSass);
+const sass = gulpSass(sassEmbedded);
 
 const argv = yargs(hideBin(process.argv))
 	.option('fast', { type: 'boolean', default: false })
@@ -248,7 +248,9 @@ const assetsCopy = () => gulp.src('assets/**/*', { encoding: false })
 function buildSass(name, src, dest) {
 	const result = () => gulp.src([src], { base: 'src', encoding: false })
 		.pipe(sass({
-			includePaths: ['src/styles/'],
+			loadPaths: ['src/styles/'],
+			quietDeps: true,
+			silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function', 'slash-div'],
 		}).on('error', sass.logError))
 		.pipe(autoprefixer('last 2 versions'))
 		.pipe(gulpif(!development, cssnano({ discardComments: { removeAll: true } })))
