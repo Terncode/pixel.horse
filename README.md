@@ -277,6 +277,8 @@ gulp dev            # terminal 3
 gulp test           # terminal 4 (optional)
 ```
 
+`npm run wds` builds client with JIT and type checks in background, `npm run wds-aot` uses the same AOT compilation as production build (checks templates, slower rebuilds).
+
 ```bash
 gulp dev --sprites  # run with generation of sprite sheets (use src/ts/tools/trigger.txt to trigger sprite generation without restarting gulp)
 gulp dev --test     # run with tests
