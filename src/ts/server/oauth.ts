@@ -3,13 +3,11 @@
 import { Request } from 'express';
 import { isString } from 'lodash';
 import { Strategy as GoogleStrategy } from '@passport-next/passport-google-oauth2';
-import { Strategy as TwitterStrategy } from 'passport-twitter';
 import { Strategy as FacebookStrategy } from '@passport-next/passport-facebook';
 import { Strategy as GithubStrategy } from 'passport-github2';
 import { Strategy as VKontakteStrategy } from 'passport-vkontakte';
-import { Strategy as PatreonStrategy } from 'passport-patreon';
-import { Strategy as DiscordStrategy } from 'passport-discord';
 import { Profile } from '../common/interfaces';
+import { DiscordStrategy, PatreonStrategy, TwitterStrategy } from './oauthStrategies';
 import { PATREON_COLOR } from '../common/colors';
 import { colorToCSS } from '../common/color';
 import { config } from './config';

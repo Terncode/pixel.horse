@@ -144,7 +144,7 @@ const minifyOptions = {
 	ecma: 5,
 	compress: { ecma: 5, arrows: false },
 	mangle: {
-		props: { regex: '^__', reserved: ['__default'] },
+		props: { regex: '^__', reserved: ['__default', '__symbol__'] },
 	},
 	format: { comments: false },
 	extractComments: 'some',
@@ -310,6 +310,7 @@ function createJitOptions(defines, banner) {
 		},
 		banner: { js: banner },
 		logLevel: 'warning',
+		inject: [fileURLToPath(import.meta.resolve('@angular/compiler'))],
 		plugins: [lodashPlugin, jit.plugin],
 	};
 
@@ -445,6 +446,7 @@ else {
 	try {
 		await Promise.all(selectBundles().map(buildProd));
 		console.log(`[client] done in ${((Date.now() - start) / 1000).toFixed(1)}s`);
+		process.exit(0);
 	}
 	catch (e) {
 		if (!e.errors) {

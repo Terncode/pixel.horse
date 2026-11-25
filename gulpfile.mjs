@@ -9,13 +9,11 @@ import gulpif from 'gulp-if';
 import rev from 'gulp-rev';
 import gulpSass from 'gulp-sass';
 import * as sassEmbedded from 'sass-embedded';
-import shell from 'gulp-shell';
-import cssnano from 'gulp-cssnano';
+import postcss from 'gulp-postcss';
+import autoprefixer from 'autoprefixer';
+import cssnano from 'cssnano';
 import imagemin, { mozjpeg, optipng, gifsicle, svgo } from 'gulp-imagemin';
-import autoprefixer from 'gulp-autoprefixer';
-import liveServer from 'gulp-live-server';
 import sizereport from 'gulp-sizereport';
-import markdownTree from 'markdown-tree';
 
 
 import { spawn } from 'child_process';
@@ -143,15 +141,35 @@ const sprites = () => Promise.resolve() // del(['tools/output/images/*'])
 		.pipe(gulpif(!argv.fast, imagemin()))
 		.pipe(gulp.dest('assets/images')));
 
+function parseChangelog(markdown) {
+	const versions = [];
+
+	for (const line of markdown.split(/\r?\n/)) {
+		const heading = /^#+\s+(.*)$/.exec(line);
+		const item = /^\s*[-*+]\s+(.*)$/.exec(line);
+		const current = versions[versions.length - 1];
+
+		if (heading) {
+			versions.push({ version: heading[1].trim(), changes: [] });
+		}
+		else if (!current || !line.trim()) {
+			continue;
+		}
+		else if (item || !current.changes.length) {
+			current.changes.push((item ? item[1] : line).trim());
+		}
+		else {
+			current.changes[current.changes.length - 1] += `\n${line.trim()}`;
+		}
+	}
+
+	return versions;
+}
+
 const changelog = cb => {
-	const changelog = readFile('CHANGELOG.md');
-	const tree = markdownTree(changelog);
-	const object = config.nochangelog ? [] : tree.children.map(c => ({
-		version: c.text,
-		changes: c.tokens
-			.map(t => t.text)
-			.filter(x => x)
-			.map(x => x.replace(/^\[test\]/, '<span class="badge badge-secondary">test</span>')),
+	const object = config.nochangelog ? [] : parseChangelog(readFile('CHANGELOG.md')).map(({ version, changes }) => ({
+		version,
+		changes: changes.map(x => x.replace(/^\[test\]/, '<span class="badge badge-secondary">test</span>')),
 	}));
 	const type = `{ version: string; changes: string[]; }[]`;
 	const code = `/* eslint-disable */\n\nexport const CHANGELOG: ${type} = ${JSON.stringify(object, null, 2)};\n`;
@@ -253,8 +271,12 @@ function buildSass(name, src, dest) {
 			quietDeps: true,
 			silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function', 'slash-div'],
 		}).on('error', sass.logError))
-		.pipe(autoprefixer('last 2 versions'))
-		.pipe(gulpif(!development, cssnano({ discardComments: { removeAll: true } })))
+		.pipe(postcss(() => ({
+			plugins: [
+				autoprefixer({ overrideBrowserslist: ['last 2 versions'] }),
+				...(development ? [] : [cssnano({ preset: ['default', { discardComments: { removeAll: true } }] })]),
+			],
+		})))
 		.pipe(gulpif(!development, rev()))
 		.pipe(gulp.dest(dest));
 	result.displayName = `sass (${name})`;
@@ -300,33 +322,45 @@ const size = () => gulp.src([
 	'dist/browser/assets-admin/styles/*.css',
 ]).pipe(sizereport({ gzip: true, total: true }));
 
-const music = () => gulp.src(path.join(config.assetsPath, 'assets/music/*.wav'), { read: false })
-	.pipe(shell([
-		'ffmpeg -y -i "<%= file.path %>" -acodec libmp3lame "<%= out(file.path, ".mp3") %>"',
-		'ffmpeg -y -i "<%= file.path %>" -acodec libvorbis "<%= out(file.path, ".webm") %>"',
-	], {
-		templateData: {
-			out: (file, ext) => path.join('assets', 'music', path.basename(file, '.wav') + ext),
-		}
-	}));
+const music = async () => {
+	const dir = path.join(config.assetsPath, 'assets', 'music');
+	const files = fs.readdirSync(dir).filter(file => file.endsWith('.wav'));
+
+	for (const file of files) {
+		const out = ext => path.join('assets', 'music', path.basename(file, '.wav') + ext);
+		await runAsync('ffmpeg', ['-y', '-i', path.join(dir, file), '-acodec', 'libmp3lame', out('.mp3')]);
+		await runAsync('ffmpeg', ['-y', '-i', path.join(dir, file), '-acodec', 'libvorbis', out('.webm')]);
+	}
+};
 
 const serverDev = cb => {
 	if (!argv.noserver) {
 		const serverPath = path.join('dist', 'node', 'server', 'server.js');
 		const options = { env: { NODE_OPTIONS: '--inspect' } };
 		const commonArgs = [serverPath, '--inspect', '--color', '--beta', '--admin'];
-		const server = argv.adm ?
-			liveServer([...commonArgs, '--adm'], options) :
-			liveServer([...commonArgs, '--login', '--game', '--tools'], options);
-		server.start();
+		const args = argv.adm ? [...commonArgs, '--adm'] : [...commonArgs, '--login', '--game', '--tools'];
+		let server;
 
-		const restart = cb => {
-			server.start();
-			cb();
+		const start = () => {
+			server = spawn(process.execPath, args, { stdio: 'inherit', env: { ...process.env, ...options.env } });
 		};
 
-		gulp.watch(['dist/browser/**/*.css']).on('change', path => server.notify({ path }));
-		gulp.watch(['dist/browser/**/*.js']).on('change', path => server.notify({ path }));
+		const restart = cb => {
+			if (server && server.exitCode === null && server.signalCode === null) {
+				server.once('exit', () => {
+					start();
+					cb();
+				});
+				server.kill();
+			}
+			else {
+				start();
+				cb();
+			}
+		};
+
+		start();
+		process.on('exit', () => server && server.kill());
 		gulp.watch([
 			'config.json',
 			'src/maps/*.json',
