@@ -27,6 +27,7 @@ import {
 	findEntities, updateMapState, loadMapFromFile, saveMapToFile, saveEntitiesToFile, getSizeOfMap,
 	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap
 } from './serverMap';
+import { saveMapFiles } from './mapFiles';
 import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
 import { PartyService } from './services/party';
 import { swapCharacter } from './characterUtils';
@@ -467,10 +468,20 @@ export function createCommands(world: World): Command[] {
 			execWithFileName(client, message, fileName =>
 				loadMapFromFile(world, client.map, pathTo('store', `${fileName}.json`), { loadOnlyTiles: true }));
 		}),
-		command(['savemap'], '/savemap <file name> - save map to file', 'superadmin', (_, client, message) => {
+		command(['savemap'], '/savemap <file name> - save map with entities to file', 'superadmin', (_, client, message) => {
+			execWithFileName(client, message, async fileName => {
+				const { saved, warnings } = saveMapFiles(client.map, pathTo('store'), fileName);
+
+				for (const warning of warnings) {
+					logger.warn(warning);
+				}
+
+				return `saved ${saved.join(', ')}${warnings.length ? ` (${warnings.length} warnings, see log)` : ''}`;
+			});
+		}),
+		command(['savetiles'], '/savetiles <file name> - save map tiles to file', 'superadmin', (_, client, message) => {
 			execWithFileName(client, message, async fileName => {
 				await saveMapToFile(client.map, pathTo('store', `${fileName}.json`), { saveTiles: true });
-				// await saveMapToFileBinary(client.map, pathTo('store', `${fileName}.bin`));
 			});
 		}),
 		command(['savemapbin'], '/savemapbin <file name> - save map to file', 'superadmin', (_, client, message) => {

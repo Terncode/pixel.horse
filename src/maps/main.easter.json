@@ -1,0 +1,16 @@
+{
+	"entities": [
+		{"type":"basket-bin","x":73,"y":74,"interact":{"action":"give","args":{"item":"egg-basket-1"}}},
+		{"type":"egg-basket-2","x":73.5,"y":74.875},
+		{"type":"egg-basket-3","x":74.40625,"y":73.91666666666667},
+		{"type":"egg-basket-4","x":74.15625,"y":74.16666666666667},
+		{"type":"sign-quest","x":74,"y":73.79166666666667,"name":"Egg baskets","interact":{"action":"give","args":{"item":"egg-basket-1"}}},
+		{"type":"basket-bin","x":103,"y":87,"interact":{"action":"give","args":{"item":"egg-basket-1"}}},
+		{"type":"egg-basket-2","x":103.5,"y":87.875},
+		{"type":"egg-basket-3","x":104.40625,"y":86.91666666666667},
+		{"type":"egg-basket-4","x":104.15625,"y":87.16666666666667},
+		{"type":"sign-quest","x":104,"y":86.79166666666667,"name":"Egg baskets","interact":{"action":"give","args":{"item":"egg-basket-1"}}},
+		{"type":"sign-donate","x":62,"y":78,"name":"Donate eggs","interact":{"action":"donateEgg"}},
+		{"type":"barrel","x":62.125,"y":78.83333333333333,"interact":{"action":"donateEgg"}}
+	]
+}

@@ -259,6 +259,8 @@ export interface ServerEntity extends Entity {
 
 	// other
 	lightDelay?: number;
+	tag?: string;
+	layer?: string;
 
 	// cached info & name
 	nameBad?: boolean;

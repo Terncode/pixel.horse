@@ -1,21 +1,19 @@
 import { ServerEntity, ServerMap, IClient } from './serverInterfaces';
 import { World } from './world';
-import { Rect, SignEntityOptions, MessageType, CreateEntityMethod, PonyOptions, Point } from '../common/interfaces';
+import { Rect, PonyOptions } from '../common/interfaces';
 import { roundPosition } from '../common/positionUtils';
 import { addEntityToRegion, getRegionTiles, removeEntityFromRegion } from './serverRegion';
 import * as entities from '../common/entities';
 import { updateTileIndices } from '../common/tileUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { PONY_TYPE, tileWidth, tileHeight } from '../common/constants';
-import { sayTo, saySystem } from './chat';
-import { setEntityName, updateEntityVelocity, setEntityAnimation } from './entityUtils';
+import { saySystem } from './chat';
 import { updateAccountState } from './accountUtils';
 import { toInt, includes } from '../common/utils';
 import { holdItem } from './playerUtils';
-import { random, sample, clamp } from 'lodash';
+import { random, sample } from 'lodash';
 import { findEntities } from './serverMap';
 import { randomPosition } from './controllers/collectableController';
-import { BunnyAnimation } from '../common/entities';
 
 export const worldForTemplates: any = {
 	featureFlags: {},
@@ -77,74 +75,6 @@ export function removePonies(entities: ServerEntity[]) {
 			entities.splice(i, 1);
 		}
 	}
-}
-
-export interface SignDirection {
-	icon: number;
-	name: string;
-}
-
-export interface SignConfig {
-	r?: number;
-	w?: (SignDirection | undefined)[];
-	e?: (SignDirection | undefined)[];
-	n?: (SignDirection | undefined)[];
-	s?: (SignDirection | undefined)[];
-}
-
-export function createDirectionSign(x: number, y: number, config: SignConfig) {
-	const result: ServerEntity[] = [];
-	const options: SignEntityOptions = { sign: {} };
-	const lines: string[] = [];
-	const { w = [], e = [], s = [], n = [] } = config;
-	const max = clamp(Math.max(w.length, e.length, s.length, n.length), 3, 5);
-	const skip = 5 - max;
-
-	function parse(entries: (SignDirection | undefined)[], arrow: string, plates: CreateEntityMethod[], ox: number) {
-		for (let i = 0; i < entries.length; i++) {
-			const e = entries[i];
-
-			if (e) {
-				lines.push(`${arrow} ${e.name}`);
-				const nameplate = plates[i](x + ox / tileWidth, y);
-				setEntityName(nameplate, e.name);
-				result.push(nameplate);
-			}
-		}
-	}
-
-	if (config.r) {
-		options.sign.r = config.r;
-	}
-
-	const ups = config.r ? entities.directionSignUpsRight : entities.directionSignUpsLeft;
-	const downs = config.r ? entities.directionSignDownsLeft : entities.directionSignDownsRight;
-
-	if (config.n) {
-		options.sign.n = config.n.map(x => x ? x.icon : -1);
-		parse(config.n, '↑', ups.slice(skip), 0);
-	}
-
-	if (config.w) {
-		options.sign.w = config.w.map(x => x ? x.icon : -1);
-		parse(config.w, '←', entities.directionSignLefts.slice(skip), -10);
-	}
-
-	if (config.e) {
-		options.sign.e = config.e.map(x => x ? x.icon : -1);
-		parse(config.e, '→', entities.directionSignRights.slice(skip), 10);
-	}
-
-	if (config.s) {
-		options.sign.s = config.s.map(x => x ? x.icon : -1);
-		parse(config.s, '↓', downs.slice(skip), 0);
-	}
-
-	const text = lines.join('\n');
-	const entity = entities.directionSign(x, y, options) as ServerEntity;
-	entity.interact = (entity, client) => sayTo(client, entity, text, MessageType.System);
-	result.push(entity);
-	return result;
 }
 
 const patchTypes = [
@@ -235,67 +165,5 @@ export function positionClover(map: ServerMap) {
 	}
 	else {
 		return randomPosition(map);
-	}
-}
-
-export function createBunny(waypoints: Point[]) {
-	const { x, y } = waypoints[0];
-	const entity = entities.bunny(x, y) as ServerEntity;
-	const bunnySpeed = 2;
-
-	let waypoint = 0;
-	let sleepUntil = 0;
-
-	entity.serverUpdate = (_delta, now) => {
-		if (sleepUntil > now) {
-			return;
-		}
-
-		const { x, y } = waypoints[waypoint];
-		const reachedX = Math.abs(entity.x - x) < 0.2;
-		const reachedY = Math.abs(entity.y - y) < 0.2;
-
-		if (reachedX && reachedY) {
-			const rand = Math.random();
-			updateEntityVelocity(entity, 0, 0, now);
-
-			if (rand < 0.1) {
-				setEntityAnimation(entity, BunnyAnimation.Clean);
-				sleepUntil = now + 2;
-			}
-			else if (rand < 0.2) {
-				setEntityAnimation(entity, BunnyAnimation.Look);
-				sleepUntil = now + 2;
-			}
-			else if (rand < 0.3) {
-				setEntityAnimation(entity, BunnyAnimation.Blink);
-				sleepUntil = now + 2;
-			}
-			else if (rand < 0.6) {
-				setEntityAnimation(entity, BunnyAnimation.Sit);
-				sleepUntil = now + 2;
-			}
-			else {
-				waypoint = (waypoint + 1) % waypoints.length;
-				setEntityAnimation(entity, BunnyAnimation.Sit);
-				sleepUntil = now + random(0.2, 2, true);
-			}
-		}
-		else {
-			const vx = reachedX ? 0 : (x < entity.x ? -bunnySpeed : bunnySpeed);
-			const vy = reachedY ? 0 : (y < entity.y ? -bunnySpeed : bunnySpeed);
-
-			if (entity.vx !== vx || entity.vy !== vy) {
-				updateEntityVelocity(entity, vx, vy, now);
-				setEntityAnimation(entity, BunnyAnimation.Walk, vx === 0 ? undefined : vx > 0);
-			}
-		}
-	};
-
-	if (DEVELOPMENT && false) {
-		return [entity, ...waypoints.map(({ x, y }) => entities.routePole(x, y))];
-	}
-	else {
-		return [entity];
 	}
 }

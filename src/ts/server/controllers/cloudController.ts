@@ -1,5 +1,5 @@
 import { tileWidth } from '../../common/constants';
-import { Entity } from '../../common/interfaces';
+import { Entity, ServerFlags } from '../../common/interfaces';
 import { entitiesIntersect } from '../../common/utils';
 import { cloud } from '../../common/entities';
 import * as sprites from '../../generated/sprites';
@@ -47,6 +47,7 @@ export class CloudController implements Controller {
 		const x = end ? this.map.width + spriteWidth : this.map.width * Math.random();
 		const y = this.map.height * Math.random();
 		const entity = cloud(x, y) as ServerEntity;
+		entity.serverFlags = (entity.serverFlags || 0) | ServerFlags.DoNotSave;
 
 		if (!this.clouds.some(c => entitiesIntersect(c, entity))) {
 			this.clouds.push(this.world.addEntity(entity, this.map));

@@ -19,7 +19,9 @@ export class FlyingCritterController implements Controller {
 		if (this.spawnOnStart) {
 			for (let i = 0; i < this.limit; i++) {
 				const { x, y } = randomPosition(this.map);
-				this.entities.push(this.world.addEntity(this.critter(x, y), this.map));
+				const entity = this.critter(x, y) as ServerEntity;
+				entity.serverFlags = (entity.serverFlags || 0) | ServerFlags.DoNotSave;
+				this.entities.push(this.world.addEntity(entity, this.map));
 			}
 		}
 	}
@@ -60,7 +62,8 @@ export function updateTreehidingEntities(
 			const tree = sample(trees);
 
 			if (tree) {
-				const entity = create(tree.x, tree.y + offsetY);
+				const entity = create(tree.x, tree.y + offsetY) as ServerEntity;
+				entity.serverFlags = (entity.serverFlags || 0) | ServerFlags.DoNotSave;
 				entities.push(world.addEntity(entity, map));
 				moveRandomly(map, entity, speed, 1, timestamp);
 			}

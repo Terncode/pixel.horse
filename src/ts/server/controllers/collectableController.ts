@@ -1,5 +1,5 @@
 import { remove, sample } from 'lodash';
-import { Entity, CreateEntityMethod } from '../../common/interfaces';
+import { Entity, CreateEntityMethod, ServerFlags } from '../../common/interfaces';
 import { IClient, Controller, ServerEntity, ServerMap } from '../serverInterfaces';
 import { World } from '../world';
 import { timingEnd, timingStart } from '../timing';
@@ -54,6 +54,7 @@ export class CollectableController implements Controller {
 			x > 0 && y > 0 && x < map.width && y < map.height && canPlaceItem(map, entity) && !canBePickedByPlayer(map, entity)
 		) {
 			entity.interact = this.interact;
+			entity.serverFlags = (entity.serverFlags || 0) | ServerFlags.DoNotSave;
 			this.items.push(world.addEntity(entity, map));
 		}
 	}

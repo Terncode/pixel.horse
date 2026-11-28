@@ -1,15 +1,11 @@
 {
-  "width": 32,
-  "height": 32,
-  "tiles": "RAICARwCBQEbAgUBHAIEARECAgMJAgYBDgIFAwkCBAENAgYDDAICAQkCAwEGAwwCBAEFAgUBAQIEAw4CBQECAgMBBQIDAxACBwEaAgYBGgIGARoCCwEEBBICCgEEBBICBwEDAgQEEwIGAQMCBAQOAgcBAgICARICCgEDAgIBDgIDCwMBBQICAQMCBAEMAgQLBgIECgMCAwEEBQgCBAsGAgUKBQIFBQcCBQsFAgUKBAIGBQcCBQsFAgUKBAIFBRICBAoGAgQFxQI=",
-  "defaultTile": 2,
-  "spawnArea": {
-    "x": 16,
-    "y": 16,
-    "w": 0,
-    "h": 0
-  },
-  "spawns": {},
-  "lockedTiles": [],
-  "entities": []
+	"width": 32,
+	"height": 32,
+	"spawnArea": {"x":16,"y":16,"w":0,"h":0},
+	"spawns": {},
+	"tiles": "RAICARwCBQEbAgUBHAIEARECAgMJAgYBDgIFAwkCBAENAgYDDAICAQkCAwEGAwwCBAEFAgUBAQIEAw4CBQECAgMBBQIDAxACBwEaAgYBGgIGARoCCwEEBBICCgEEBBICBwEDAgQEEwIGAQMCBAQOAgcBAgICARICCgEDAgIBDgIDCwMBBQICAQMCBAEMAgQLBgIECgMCAwEEBQgCBAsGAgUKBQIFBQcCBQsFAgUKBAIGBQcCBQsFAgUKBAIFBRICBAoGAgQFxQI=",
+	"entities": [
+		{"type":"sign","x":16,"y":14,"name":"Go back","interact":{"action":"goToMap","args":{"map":"","spawn":"center"}}},
+		{"type":"barrel","x":5,"y":5}
+	]
 }

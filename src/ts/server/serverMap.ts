@@ -1,7 +1,7 @@
 import { writeFileAsync, readFileAsync, writeFileSync } from 'fs';
 import { fromByteArray } from 'base64-js';
 import {
-	TileType, MapInfo, MapState, defaultMapState, Rect, ServerFlags, EntityFlags, EntityState
+	TileType, MapInfo, MapState, defaultMapState, Rect, ServerFlags, EntityFlags, EntityState, defaultWorldState
 } from '../common/interfaces';
 import { distanceSquaredXY, containsPoint, hasFlag } from '../common/utils';
 import { POSITION_MAX } from '../common/movementUtils';
@@ -12,7 +12,7 @@ import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion
 import { ServerEntity, ServerRegion, ServerMap, MapUsage } from './serverInterfaces';
 import { getTileColor } from '../common/colors';
 import { World } from './world';
-import { REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
+import { REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight, PONY_TYPE } from '../common/constants';
 import { pathTo } from './paths';
 import { createCanvas } from './canvasUtilsNode';
 import { mockPaletteManager } from '../common/ponyInfo';
@@ -21,6 +21,9 @@ import { WallController } from './controllers/wallController';
 import { getTile } from '../common/tileUtils';
 import { getRegion, getRegionGlobal } from '../common/region';
 import { MapFlags, MapType } from '../common/commonInterfaces';
+import {
+	BehaviorDef, behaviorKinds, getEntityBehavior, getBehaviorDef, isDerivedBehavior, setBehavior, createBehaviorContext
+} from './mapBehaviors';
 
 export interface EntityData {
 	type: string;
@@ -28,14 +31,26 @@ export interface EntityData {
 	y: number;
 	options?: any;
 	name?: string;
+	tag?: string;
+	editable?: boolean;
+	interact?: BehaviorDef;
+	trigger?: BehaviorDef;
+	boop?: BehaviorDef;
+	update?: BehaviorDef;
 }
 
-export interface MapData {
+export interface MapLayerData {
+	entities?: EntityData[];
+	lockedTiles?: number[];
+}
+
+export interface MapData extends MapLayerData {
 	width: number;
 	height: number;
 	tiles?: string;
-	entities?: EntityData[];
 	walls?: string;
+	spawnArea?: Rect;
+	spawns?: { [name: string]: Rect; };
 }
 
 export interface MapLoadOptions {
@@ -45,6 +60,9 @@ export interface MapLoadOptions {
 	loadEntities?: boolean;
 	loadEntitiesAsEditable?: boolean;
 	loadWalls?: boolean;
+	loadSpawns?: boolean;
+	loadLockedTiles?: boolean;
+	serverFlags?: ServerFlags;
 }
 
 export interface MapSaveOptions {
@@ -52,6 +70,10 @@ export interface MapSaveOptions {
 	saveEntities?: boolean;
 	saveOnlyEditableEntities?: boolean;
 	saveWalls?: boolean;
+	saveSpawns?: boolean;
+	saveLockedTiles?: boolean;
+	filter?: (entity: ServerEntity) => boolean;
+	warn?: (message: string) => void;
 }
 
 export function createServerMap(
@@ -204,29 +226,118 @@ export function deserializeMap(map: ServerMap, { tiles, width }: MapData, { offs
 	}
 }
 
+export function isSaveableEntity(entity: ServerEntity) {
+	return entity.type !== PONY_TYPE
+		&& entity.client === undefined
+		&& !hasFlag(entity.serverFlags, ServerFlags.DoNotSave)
+		&& !hasFlag(entity.flags, EntityFlags.Debug)
+		&& !(hasFlag(entity.flags, EntityFlags.Critter) && hasFlag(entity.flags, EntityFlags.Movable));
+}
+
+function defaultWarn(message: string) {
+	console.warn(message);
+}
+
+export function serializeEntity(entity: ServerEntity, warn = defaultWarn): EntityData {
+	const data: EntityData = { type: getEntityTypeName(entity.type), x: entity.x, y: entity.y };
+
+	if (entity.options && Object.keys(entity.options).length > 0) {
+		data.options = entity.options;
+	}
+
+	if (entity.name) {
+		data.name = entity.name;
+	}
+
+	if (entity.tag) {
+		data.tag = entity.tag;
+	}
+
+	if (hasFlag(entity.state, EntityState.Editable)) {
+		data.editable = true;
+	}
+
+	for (const kind of behaviorKinds) {
+		const callback = getEntityBehavior(entity, kind);
+
+		if (callback) {
+			const def = getBehaviorDef(callback);
+
+			if (def) {
+				data[kind] = def;
+			}
+			else if (!isDerivedBehavior(callback)) {
+				warn(`Entity ${data.type} (${entity.x}, ${entity.y}) has ${kind} callback that can't be saved`);
+			}
+		}
+	}
+
+	return data;
+}
+
+export function serializeEntities(entities: ServerEntity[], warn?: (message: string) => void): EntityData[] {
+	return entities
+		.slice()
+		.sort((a, b) => a.id - b.id)
+		.map(e => serializeEntity(e, warn));
+}
+
+export function encodeLockedTiles(tiles: Iterable<number>): number[] {
+	const sorted = Array.from(tiles).sort((a, b) => a - b);
+	const result: number[] = [];
+
+	for (let i = 0; i < sorted.length; i++) {
+		const start = sorted[i];
+		let count = 1;
+
+		while (i + 1 < sorted.length && sorted[i + 1] === start + count) {
+			count++;
+			i++;
+		}
+
+		result.push(start, count);
+	}
+
+	return result;
+}
+
+export function decodeLockedTiles(ranges: number[] | undefined, target = new Set<number>()) {
+	if (ranges) {
+		for (let i = 0; i + 1 < ranges.length; i += 2) {
+			for (let j = 0; j < ranges[i + 1]; j++) {
+				target.add(ranges[i] + j);
+			}
+		}
+	}
+
+	return target;
+}
+
 export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 	const data: MapData = { width: map.width, height: map.height };
+
+	if (saveOptions.saveSpawns) {
+		data.spawnArea = { ...map.spawnArea };
+		data.spawns = {};
+
+		map.spawns.forEach((value, key) => data.spawns![key] = { ...value });
+	}
 
 	if (saveOptions.saveTiles) {
 		data.tiles = serializeMap(map).tiles;
 	}
 
+	if (saveOptions.saveLockedTiles) {
+		data.lockedTiles = encodeLockedTiles(map.lockedTiles);
+	}
+
 	if (saveOptions.saveEntities) {
-		data.entities = [];
+		const filter = saveOptions.filter;
+		const entities = findEntities(map, entity => isSaveableEntity(entity)
+			&& (!saveOptions.saveOnlyEditableEntities || hasFlag(entity.state, EntityState.Editable))
+			&& (!filter || filter(entity)));
 
-		for (const region of map.regions) {
-			for (const entity of region.entities) {
-				if (!hasFlag(entity.serverFlags, ServerFlags.DoNotSave) && !hasFlag(entity.flags, EntityFlags.Debug)) {
-					if (saveOptions.saveOnlyEditableEntities && !hasFlag(entity.state, EntityState.Editable)) {
-						continue;
-					}
-
-					const options = entity.options && Object.keys(entity.options).length > 0 ? entity.options : undefined;
-					const name = entity.name;
-					data.entities.push({ type: getEntityTypeName(entity.type), x: entity.x, y: entity.y, options, name });
-				}
-			}
-		}
+		data.entities = serializeEntities(entities, saveOptions.warn);
 	}
 
 	if (saveOptions.saveWalls) {
@@ -240,10 +351,32 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 	return data;
 }
 
+export function stringifyMapData(data: MapData | MapLayerData): string {
+	const object = data as any;
+	const keys = Object.keys(object).filter(key => object[key] !== undefined);
+	const lines = ['{'];
+
+	keys.forEach((key, i) => {
+		const value = object[key];
+		const comma = i < keys.length - 1 ? ',' : '';
+
+		if (key === 'entities' && Array.isArray(value) && value.length) {
+			lines.push(`\t${JSON.stringify(key)}: [`);
+			value.forEach((entity, j) => lines.push(`\t\t${JSON.stringify(entity)}${j < value.length - 1 ? ',' : ''}`));
+			lines.push(`\t]${comma}`);
+		}
+		else {
+			lines.push(`\t${JSON.stringify(key)}: ${JSON.stringify(value)}${comma}`);
+		}
+	});
+
+	lines.push('}');
+	return lines.join('\n') + '\n';
+}
+
 export async function saveMapToFile(map: ServerMap, fileName: string, options: MapSaveOptions) {
 	const data = saveMap(map, options);
-	const json = JSON.stringify(data, null, 2);
-	await writeFileAsync(fileName, json, 'utf8');
+	await writeFileAsync(fileName, stringifyMapData(data), 'utf8');
 }
 
 export async function saveMapToFileBinary(map: ServerMap, fileName: string) {
@@ -282,6 +415,72 @@ export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, lines.join('\n'), 'utf8');
 }
 
+export interface LoadEntitiesOptions {
+	editable?: boolean;
+	serverFlags?: ServerFlags;
+	layer?: string;
+}
+
+export function loadEntities(
+	world: World, map: ServerMap, entities: EntityData[], { editable = false, serverFlags = 0, layer }: LoadEntitiesOptions = {}
+): ServerEntity[] {
+	const tagged = new Map<string, ServerEntity>();
+	const ctx = createBehaviorContext(world, map);
+	const getTagged = ctx.getTagged;
+	ctx.getTagged = tag => tagged.get(tag) || getTagged(tag);
+
+	const worldState = { season: world.season || defaultWorldState.season };
+
+	const created = entities.map(data => {
+		const typeNumber = getEntityType(data.type);
+
+		if (!typeNumber) {
+			throw new Error(`Invalid entity type (${data.type})`);
+		}
+
+		const options = data.options && JSON.parse(JSON.stringify(data.options));
+		const entity = createAnEntity(typeNumber, 0, data.x, data.y, options, mockPaletteManager, worldState) as ServerEntity;
+
+		if (layer) {
+			entity.layer = layer;
+		}
+
+		if (data.name) {
+			setEntityName(entity, data.name);
+		}
+
+		if (data.tag) {
+			entity.tag = data.tag;
+			tagged.set(data.tag, entity);
+		}
+
+		if (editable || data.editable) {
+			entity.state |= EntityState.Editable;
+		}
+
+		if (serverFlags) {
+			entity.serverFlags = (entity.serverFlags || 0) | serverFlags;
+		}
+
+		return entity;
+	});
+
+	for (let i = 0; i < created.length; i++) {
+		const data = entities[i];
+		const entity = created[i];
+
+		for (const kind of behaviorKinds) {
+			const def = data[kind];
+
+			if (def) {
+				setBehavior(entity, kind, def, ctx);
+			}
+		}
+	}
+
+	return created.map(entity => world.addEntity(entity, map));
+}
+
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
 	if (data.tiles) {
 		deserializeMap(map, data, loadOptions);
@@ -291,16 +490,25 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 		return;
 	}
 
-	if (loadOptions.loadEntitiesAsEditable) {
-		const entitiesToRemove: ServerEntity[] = [];
+	if (loadOptions.loadSpawns) {
+		if (data.spawnArea) {
+			map.spawnArea = rect(data.spawnArea.x, data.spawnArea.y, data.spawnArea.w, data.spawnArea.h);
+		}
 
-		for (const region of map.regions) {
-			for (const entity of region.entities) {
-				if (hasFlag(entity.state, EntityState.Editable)) {
-					entitiesToRemove.push(entity);
-				}
+		if (data.spawns) {
+			for (const key of Object.keys(data.spawns)) {
+				const { x, y, w, h } = data.spawns[key];
+				map.spawns.set(key, rect(x, y, w, h));
 			}
 		}
+	}
+
+	if (loadOptions.loadLockedTiles) {
+		decodeLockedTiles(data.lockedTiles, map.lockedTiles);
+	}
+
+	if (loadOptions.loadEntitiesAsEditable) {
+		const entitiesToRemove = findEntities(map, entity => hasFlag(entity.state, EntityState.Editable));
 
 		for (const entity of entitiesToRemove) {
 			world.removeEntity(entity, map);
@@ -308,20 +516,10 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 	}
 
 	if (loadOptions.loadEntities && data.entities) {
-		for (const { x, y, type, name, options } of data.entities) {
-			const typeNumber = getEntityType(type);
-			const entity = createAnEntity(typeNumber, 0, x, y, options, mockPaletteManager, world);
-
-			if (name) {
-				setEntityName(entity, name);
-			}
-
-			if (loadOptions.loadEntitiesAsEditable) {
-				entity.state |= EntityState.Editable;
-			}
-
-			world.addEntity(entity, map);
-		}
+		loadEntities(world, map, data.entities, {
+			editable: loadOptions.loadEntitiesAsEditable,
+			serverFlags: loadOptions.serverFlags,
+		});
 	}
 
 	if (loadOptions.loadWalls && data.walls) {

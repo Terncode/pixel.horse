@@ -2,12 +2,13 @@ import * as entities from '../../common/entities';
 import { rect } from '../../common/rect';
 import { TileType } from '../../common/interfaces';
 import { createServerMap } from '../serverMap';
-import { World, goToMap } from '../world';
+import { World } from '../world';
 import { allEntities } from '../api/account';
 import { createSign } from '../controllerUtils';
 import { ServerEntity } from '../serverInterfaces';
 import { setEntityName } from '../entityUtils';
 import { MapType } from '../../common/commonInterfaces';
+import { interactBehavior, createBehaviorContext } from '../mapBehaviors';
 
 export function createPaletteMap(world: World) {
 	const map = createServerMap('palette', MapType.None, 10, 10, TileType.Grass);
@@ -18,7 +19,8 @@ export function createPaletteMap(world: World) {
 		world.addEntity(entity, map);
 	}
 
-	add(createSign(map.width / 2, map.height / 2, 'Go back', (_, client) => goToMap(world, client, '', 'center')));
+	const goBack = interactBehavior({ action: 'goToMap', args: { map: '', spawn: 'center' } }, createBehaviorContext(world, map));
+	add(createSign(map.width / 2, map.height / 2, 'Go back', goBack));
 
 	const pad = 5;
 	let x = pad;
