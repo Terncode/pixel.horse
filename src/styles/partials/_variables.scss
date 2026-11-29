@@ -77,6 +77,19 @@ $chat-colors: (
 
 $spacer: 16px;
 
+$enable-rfs: false;
+$grid-gutter-width: 30px;
+$small-font-size: 80%;
+$hr-opacity: 1;
+$modal-inner-padding: 1rem;
+$alert-padding-y: .75rem;
+$alert-padding-x: 1.25rem;
+$list-group-item-padding-y: .75rem;
+$list-group-item-padding-x: 1.25rem;
+$popover-header-padding-x: .75rem;
+$popover-body-padding-y: .5rem;
+$popover-body-padding-x: .75rem;
+
 // body
 $body-bg: #333;
 $body-color: #eee;
@@ -95,11 +108,14 @@ $link-hover-decoration: underline;
 
 // fonts
 // $font-family-sans-serif: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+$font-family-sans-serif: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 $font-size: 14px;
 
 $headings-font-weight: 600;
 
 $text-muted: #9C9C9C;
+$body-secondary-color: $text-muted;
+$form-text-font-size: null;
 $text-smuted: #ccc;
 
 $hr-border-color: $border-color;
@@ -149,6 +165,7 @@ $dropdown-color: $inverse-color;
 $dropdown-link-color: $inverse-color;
 $dropdown-link-hover-color: darken($inverse-color, 5%);
 $dropdown-link-disabled-color: #a6acb1;
+$dropdown-item-padding-x: 1.5rem;
 
 // popover (v4 had white popovers; BS5.3 defaults $popover-bg to the body bg)
 $popover-bg: #fff;

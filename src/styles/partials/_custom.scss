@@ -257,6 +257,10 @@ label {
 	margin-bottom: 0.5rem;
 }
 
+.form-text {
+	display: block;
+}
+
 // v4 .form-group (removed in BS5); the .form-inline context overrides margin to 0 below
 .form-group {
 	margin-bottom: 1rem;
