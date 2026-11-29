@@ -217,64 +217,79 @@ async function buildProd(bundle) {
 	console.log(`[${bundle.name}] ${path.relative(root, path.join(outDir, fileName))} ${size} KiB in ${((Date.now() - start) / 1000).toFixed(1)}s`);
 }
 
+async function fileVersion(file) {
+	try {
+		const { mtimeMs, size } = await fs.promises.stat(file);
+		return `${mtimeMs}:${size}`;
+	}
+	catch {
+		return '';
+	}
+}
+
+function createVersionedCache() {
+	const entries = new Map();
+
+	return {
+		async get(file, create) {
+			const version = await fileVersion(file);
+			const entry = entries.get(file);
+
+			if (!entry || entry.version !== version) {
+				entries.set(file, { version, value: create() });
+			}
+
+			try {
+				return await entries.get(file).value;
+			}
+			catch (e) {
+				entries.delete(file);
+				throw e;
+			}
+		},
+		delete: file => entries.delete(file),
+		clear: () => entries.clear(),
+	};
+}
+
 function createJitPlugin() {
-	const cache = new Map();
-	const styleCache = new Map();
+	const cache = createVersionedCache();
+	const styleCache = createVersionedCache();
 
 	const plugin = {
 		name: 'angular-jit',
 		setup(build) {
-			build.onLoad({ filter: /\.ts$/ }, async ({ path: file }) => {
-				if (!cache.has(file)) {
-					cache.set(file, (async () => {
-						const imports = [];
-						const resource = (name, url) => {
-							const relative = /^\.{0,2}\//.test(url) ? url : `./${url}`;
-							imports.push(`import __${name}${imports.length} from '${relative}';`);
-							return `__${name}${imports.length - 1}`;
-						};
-						const source = (await fs.promises.readFile(file, 'utf8'))
-							.replace(/templateUrl:\s*'([^']+)'/g, (_, url) => `template: ${resource('template', url)}`)
-							.replace(/styleUrls:\s*\[\s*'([^']+)'\s*\]/g, (_, url) => `styles: [${resource('style', url)}]`);
-						const { code } = await swc.transform(imports.join('') + source, {
-							filename: file,
-							sourceMaps: 'inline',
-							jsc: {
-								parser: { syntax: 'typescript', decorators: true },
-								transform: { legacyDecorator: true, decoratorMetadata: true, useDefineForClassFields: true },
-								target: 'es2022',
-							},
-							module: { type: 'commonjs' },
-						});
-						return { contents: code, loader: 'js' };
-					})());
-				}
-
-				try {
-					return await cache.get(file);
-				}
-				catch (e) {
-					cache.delete(file);
-					throw e;
-				}
+			build.onLoad({ filter: /\.ts$/ }, ({ path: file }) => {
+				return cache.get(file, async () => {
+					const imports = [];
+					const resource = (name, url) => {
+						const relative = /^\.{0,2}\//.test(url) ? url : `./${url}`;
+						imports.push(`import __${name}${imports.length} from '${relative}';`);
+						return `__${name}${imports.length - 1}`;
+					};
+					const source = (await fs.promises.readFile(file, 'utf8'))
+						.replace(/templateUrl:\s*'([^']+)'/g, (_, url) => `template: ${resource('template', url)}`)
+						.replace(/styleUrls:\s*\[\s*'([^']+)'\s*\]/g, (_, url) => `styles: [${resource('style', url)}]`);
+					const { code } = await swc.transform(imports.join('') + source, {
+						filename: file,
+						sourceMaps: 'inline',
+						jsc: {
+							parser: { syntax: 'typescript', decorators: true },
+							transform: { legacyDecorator: true, decoratorMetadata: true, useDefineForClassFields: true },
+							target: 'es2022',
+						},
+						module: { type: 'commonjs' },
+					});
+					return { contents: code, loader: 'js' };
+				});
 			});
 			build.onLoad({ filter: /\.pug$/ }, ({ path: file }) => ({ contents: pugTemplate.compilePugTemplate(file), loader: 'text' }));
-			build.onLoad({ filter: /\.scss$/ }, async ({ path: file }) => {
-				if (!styleCache.has(file)) {
-					styleCache.set(file, sass.compileAsync(file, {
-						loadPaths: [path.join(root, 'src', 'styles')],
-						quietDeps: true,
-						silenceDeprecations: sassDeprecations,
-					}).then(result => ({ contents: result.css, loader: 'text' })));
-				}
-
-				try {
-					return await styleCache.get(file);
-				}
-				catch (e) {
-					styleCache.delete(file);
-					throw e;
-				}
+			build.onLoad({ filter: /\.scss$/ }, ({ path: file }) => {
+				return styleCache.get(file, () => sass.compileAsync(file, {
+					loadPaths: [path.join(root, 'src', 'styles')],
+					quietDeps: true,
+					silenceDeprecations: sassDeprecations,
+				}).then(result => ({ contents: result.css, loader: 'text' })));
 			});
 		},
 	};
@@ -300,6 +315,7 @@ function createJitOptions(defines, banner) {
 		platform: 'browser',
 		target: 'es2022',
 		write: false,
+		metafile: true,
 		mainFields: ['es2020', 'es2015', 'browser', 'module', 'main'],
 		conditions: ['es2020', 'es2015', 'module'],
 		resolveExtensions: ['.ts', '.tsx', '.mjs', '.js', '.cjs'],
@@ -362,11 +378,18 @@ async function runDev() {
 
 	const files = new Map();
 	const reloadClients = new Set();
+	const inputVersions = new Map();
 	const context = await esbuild.context(options);
 	let building = Promise.resolve();
 
-	const rebuild = (changed = []) => {
+	const isOutdated = async file => inputVersions.get(file) !== await fileVersion(file);
+
+	const rebuild = (changed = [], onlyIfOutdated = false) => {
 		building = building.then(async () => {
+			if (onlyIfOutdated && !(await Promise.all(changed.map(isOutdated))).some(x => x)) {
+				return;
+			}
+
 			const start = Date.now();
 
 			if (changed.length) {
@@ -375,19 +398,57 @@ async function runDev() {
 
 			try {
 				const result = await context.rebuild();
+				await updateInputVersions(result);
 				files.clear();
 				result.outputFiles.forEach(f => files.set(`/${path.relative(devDir, f.path).replace(/\\/g, '/')}`, f.contents));
 				console.log(`[client] built in ${((Date.now() - start) / 1000).toFixed(1)}s`);
 				reloadClients.forEach(res => res.write('data: reload\n\n'));
 			}
 			catch {
+				await Promise.all(changed.map(async file => inputVersions.set(file, await fileVersion(file))));
 				console.log(`[client] build failed in ${((Date.now() - start) / 1000).toFixed(1)}s, waiting for changes`);
 			}
 		});
 		return building;
 	};
 
+	async function updateInputVersions(result) {
+		const inputs = Object.keys(result.metafile ? result.metafile.inputs : {})
+			.map(file => path.resolve(root, file))
+			.filter(file => file.startsWith(path.join(root, 'src')));
+
+		inputVersions.clear();
+		await Promise.all(inputs.map(async file => inputVersions.set(file, await fileVersion(file))));
+	}
+
 	await rebuild();
+
+	let polling = false;
+
+	setInterval(async () => {
+		if (polling) {
+			return;
+		}
+
+		polling = true;
+
+		try {
+			const changed = [];
+
+			await Promise.all([...inputVersions.keys()].map(async file => {
+				if (await isOutdated(file)) {
+					changed.push(file);
+				}
+			}));
+
+			if (changed.length) {
+				await rebuild(changed, true);
+			}
+		}
+		finally {
+			polling = false;
+		}
+	}, 1000).unref();
 
 	let pending = new Set();
 	let timeout;
