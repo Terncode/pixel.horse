@@ -681,6 +681,9 @@ export class ServerActions implements IServerActions, SocketServer {
 
 			switch (action.type) {
 				case 'place':
+					validateNumber(action.x, 'x');
+					validateNumber(action.y, 'y');
+
 					if (includes(allEntities, action.entity)) {
 						const name = action.entity;
 						const entity = (entities as any)[name](action.x, action.y);

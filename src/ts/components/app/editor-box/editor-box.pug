@@ -62,13 +62,23 @@
 						.col-3
 							input.form-control([(ngModel)]="entityLightSpriteY" type="number")
 	
-		.input-group.input-group-sm
-			input.form-control([(ngModel)]="editorEntity" placeholder="entity")
-			.input-group-append(dropdown)
-				button.btn.btn-default.dropdown-toggle(dropdownToggle)
-				.dropdown-menu(*dropdownMenu style="max-height: 90vh; column-width: 100px; font-size: 10px;")
-					a.dropdown-item(*ngFor="let e of editorEntities" (click)="editorEntity = e")
-						| {{e}}
+		.editor-entity-group.position-relative
+			.btn-group
+				button.btn.btn-sm.btn-default.d-flex.align-items-center(
+					(click)="togglePicker()" [class.active]="showPicker" title="Pick entity")
+					canvas.editor-entity-preview.me-1([entityPreview]="editorEntity" [worldState]="game" width="20" height="20")
+					span.editor-entity-name {{editorEntity}}
+				button.btn.btn-sm.btn-default(
+					[btnHighlight]="placing" (click)="togglePlacing()"
+					title="Place entities with left click (right click to stop)")
+					fa-icon([icon]="placeIcon" [fixedWidth]="true")
+			entity-picker.editor-entity-picker(
+				*ngIf="showPicker"
+				[names]="editorEntities"
+				[selected]="editorEntity"
+				[worldState]="game"
+				(selectedChange)="pickEntity($event)"
+				(close)="showPicker = false")
 
 		.dropdown.ms-1(dropdown)
 			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
@@ -80,6 +90,11 @@
 					| Clear all entities
 				a.dropdown-item((click)="listEntities()" title="List all placed entities in console")
 					| List entities
+				a.dropdown-item((click)="toggleSnap(); $event.stopPropagation()" title="Place entities in the center of tiles")
+					fa-icon.me-1([icon]="editor.snapToTile ? checkIcon : emptyIcon" [fixedWidth]="true")
+					| Snap to tile
+				a.dropdown-item((click)="saveMap()" title="Save map and its seasonal layers to store folder")
+					| Save map
 				div(*ngIf="dev")
 					h6.dropdown-header Show (numpad 4)
 					a.dropdown-item(*ngFor="let field of showFields" (click)="toggleShow(field); $event.stopPropagation()")

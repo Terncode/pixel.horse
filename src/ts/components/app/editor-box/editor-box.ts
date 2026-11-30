@@ -1,18 +1,19 @@
 import { Component, NgZone, ChangeDetectionStrategy } from '@angular/core';
 import { uniq } from 'lodash';
-import { faEdit, faCog, faDrawPolygon, faTrash, emptyIcon, faCheck } from '../../../client/icons';
+import { faEdit, faCog, faDrawPolygon, faTrash, emptyIcon, faCheck, faPaintbrush } from '../../../client/icons';
 import { PonyTownGame, engines } from '../../../client/game';
 import { StorageService } from '../../services/storageService';
 import { Model, getEntityNameFromType, getEntityNames } from '../../services/model';
 import { getAlpha, withAlpha, colorToHexRGB, parseColor } from '../../../common/color';
 import { BLACK } from '../../../common/colors';
-import { Entity, Engine, EngineInfo, DebugFlags, tileTypeNames } from '../../../common/interfaces';
+import { Entity, Engine, EngineInfo, DebugFlags, tileTypeNames, ChatType } from '../../../common/interfaces';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.Eager,
 	standalone: false,
 	selector: 'editor-box',
 	templateUrl: 'editor-box.pug',
+	styleUrls: ['editor-box.scss'],
 })
 export class EditorBox {
 	readonly dev = DEVELOPMENT;
@@ -21,20 +22,23 @@ export class EditorBox {
 	readonly selectIcon = faDrawPolygon;
 	readonly deleteIcon = faTrash;
 	readonly checkIcon = faCheck;
+	readonly placeIcon = faPaintbrush;
 	readonly emptyIcon = emptyIcon;
 	readonly tiles = ['---', ...tileTypeNames];
 	readonly engines = engines;
 	readonly editorEntities: string[];
 	readonly showFields: (keyof DebugFlags)[] = ['id', 'bounds', 'collider', 'cover', 'interact', 'trigger'];
+	showPicker = false;
 	private showEditor = false;
 	constructor(
 		public model: Model,
-		private game: PonyTownGame,
+		public game: PonyTownGame,
 		private storage: StorageService,
 		private zone: NgZone,
 	) {
 		this.game.editor.type = this.storage.getItem('editor-entity') || 'rock';
 		this.showEditor = this.storage.getBoolean('show-editor');
+		this.game.editor.snapToTile = this.storage.getBoolean('editor-snap');
 		this.editorEntities = getEntityNames().slice().sort();
 	}
 	get editor() {
@@ -55,6 +59,40 @@ export class EditorBox {
 	set editorEntity(value: string) {
 		this.game.editor.type = value;
 		this.storage.setItem('editor-entity', value);
+	}
+	get placing() {
+		return this.game.editor.placing;
+	}
+	togglePicker() {
+		this.showPicker = !this.showPicker;
+	}
+	pickEntity(name: string) {
+		this.editorEntity = name;
+		this.game.editor.placing = true;
+		this.game.editor.selectingEntities = false;
+		this.game.editor.tile = -1;
+	}
+	togglePlacing() {
+		this.game.editor.placing = !this.game.editor.placing;
+
+		if (this.game.editor.placing) {
+			this.game.editor.selectingEntities = false;
+			this.game.editor.tile = -1;
+		}
+	}
+	toggleSnap() {
+		this.game.editor.snapToTile = !this.game.editor.snapToTile;
+		this.storage.setBoolean('editor-snap', this.game.editor.snapToTile);
+	}
+	saveMap() {
+		const name = prompt('Save map as (saved to store folder)', 'map');
+
+		if (name && /^[a-z0-9_-]+$/i.test(name)) {
+			this.game.send(server => server.say(0, `/savemap ${name}`, ChatType.Say));
+		}
+		else if (name) {
+			alert('Invalid file name, use only letters, numbers, dashes and underscores');
+		}
 	}
 	get editorTile() {
 		return this.game.editor.tile;
@@ -181,6 +219,10 @@ export class EditorBox {
 	}
 	toggleSelecting() {
 		this.selectingEntities = !this.selectingEntities;
+
+		if (this.selectingEntities) {
+			this.game.editor.placing = false;
+		}
 
 		if (!this.selectingEntities) {
 			this.editor.selectedEntities.length = 0;

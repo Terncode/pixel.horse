@@ -52,6 +52,7 @@ import { ClientSocketService } from '../components/services/gameService';
 import { attachDebugMethod, initFeatureFlags, updateRangeIndicator, initLogger, log, getSaysTime } from './clientUtils';
 import { restorePlayerPosition, savePlayerPosition } from './sec';
 import { drawEntityLights, drawEntityLightSprites, drawMap, drawDebugRegions } from './draw';
+import { createEntitiesFromName } from './entityPreview';
 import { updateTileSets, initializeTileHeightmaps, getTile } from '../common/tileUtils';
 import {
 	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, editorMoveEntities,
@@ -173,6 +174,8 @@ export class PonyTownGame implements Game {
 		selectedEntities: [] as Entity[],
 		customLight: false,
 		lightColor: 'ffffff',
+		placing: false,
+		snapToTile: false,
 	};
 	incompleteSays: IncompleteSay[] = [];
 	shadowColor = SHADOW_COLOR;
@@ -269,6 +272,9 @@ export class PonyTownGame implements Game {
 	private element?: HTMLElement;
 	private showWallPlaceholder = false;
 	private highlightEntity?: Entity;
+	private editorGhost: Entity[] = [];
+	private editorGhostKey = '';
+	private editorGhostOffsets: { x: number; y: number; }[] = [];
 	placeEntity = 0;
 	placeTile = 0;
 	constructor(
@@ -1009,6 +1015,10 @@ export class PonyTownGame implements Game {
 					editorDragEntities(this, hover, input.isPressed(Key.MOUSE_BUTTON2));
 				}
 
+				if (BETA) {
+					this.updateEditorGhost(hover);
+				}
+
 				if (hasFlag(this.map.flags, MapFlags.EditableEntities)) {
 					if (player.hold === removeEntitiesTool.type) {
 						this.highlightEntity = pickEntities(this.map, hover, true, false, true)[0];
@@ -1038,6 +1048,10 @@ export class PonyTownGame implements Game {
 
 					if (BETA && this.editor.selectingEntities) {
 						editorSelectEntities(this, hover, shift);
+					}
+					else if (BETA && this.isEditorPlacing) {
+						const { x, y } = this.getEditorPlacePosition(hover);
+						server.editorAction({ type: 'place', entity: this.editor.type, x, y });
 					}
 					else if (pickedEntity && (!holdingTool || !editableMap || hasFlag(pickedEntity.flags, EntityFlags.IgnoreTool))) {
 						if (pickedEntity.type === PONY_TYPE) {
@@ -1096,7 +1110,10 @@ export class PonyTownGame implements Game {
 				}
 
 				if (BETA && input.wasPressed(Key.MOUSE_BUTTON2)) {
-					if (this.editor.selectingEntities) {
+					if (this.isEditorPlacing) {
+						this.editor.placing = false;
+					}
+					else if (this.editor.selectingEntities) {
 						editorMoveEntities(this, hover);
 					}
 					else if (this.mod) {
@@ -1788,10 +1805,62 @@ export class PonyTownGame implements Game {
 				this.highlightEntity.draw(paletteBatch, this.drawOptions);
 				paletteBatch.end();
 			}
+
+			if (BETA && this.editorGhost.length && this.isEditorPlacing) {
+				gl.uniform4fv(mapPaletteShader.uniforms.lighting, highlightColor);
+				paletteBatch.begin();
+
+				for (const entity of this.editorGhost) {
+					if (entity.draw) {
+						entity.draw(paletteBatch, this.drawOptions);
+					}
+				}
+
+				paletteBatch.end();
+			}
 		}
 		if (TIMING) {
 			timeEnd();
 		}
+	}
+	get isEditorPlacing() {
+		return this.mod && this.editor.placing && !this.editor.selectingEntities && this.editor.tile === -1;
+	}
+	getEditorPlacePosition(hover: { x: number; y: number; }) {
+		if (this.editor.snapToTile) {
+			return { x: Math.floor(hover.x) + 0.5, y: Math.floor(hover.y) + 0.5 };
+		}
+		else {
+			return { x: roundPositionX(hover.x), y: roundPositionY(hover.y) };
+		}
+	}
+	private releaseEditorGhost() {
+		this.editorGhost.forEach(releaseEntity);
+		this.editorGhost = [];
+		this.editorGhostKey = '';
+	}
+	private updateEditorGhost(hover: { x: number; y: number; }) {
+		if (!this.isEditorPlacing || hover.x < 0 || isOutsideMap(hover.x, hover.y, this.map)) {
+			if (this.editorGhost.length) {
+				this.releaseEditorGhost();
+			}
+			return;
+		}
+
+		const { x, y } = this.getEditorPlacePosition(hover);
+		const key = `${this.editor.type}:${this.season}`;
+
+		if (this.editorGhostKey !== key) {
+			this.releaseEditorGhost();
+			this.editorGhost = createEntitiesFromName(this.editor.type, 0, 0, this.paletteManager, this);
+			this.editorGhostOffsets = this.editorGhost.map(e => ({ x: e.x, y: e.y }));
+			this.editorGhostKey = key;
+		}
+
+		this.editorGhost.forEach((entity, i) => {
+			entity.x = x + this.editorGhostOffsets[i].x;
+			entity.y = y + this.editorGhostOffsets[i].y;
+		});
 	}
 	private updateCameraShift() {
 		if (isMobile) {

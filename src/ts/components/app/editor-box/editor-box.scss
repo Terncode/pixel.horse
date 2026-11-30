@@ -1,0 +1,20 @@
+.editor-entity-preview {
+	width: 20px;
+	height: 20px;
+	image-rendering: pixelated;
+}
+
+.editor-entity-name {
+	max-width: 140px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.editor-entity-picker {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	margin-top: 4px;
+	z-index: 1000;
+}
