@@ -1,0 +1,65 @@
+.entity-settings
+	.entity-settings-loading(*ngIf="!entity") {{loading ? 'Loading…' : 'No data'}}
+
+	ng-container(*ngIf="entity")
+		.entity-settings-row
+			label.entity-settings-label(for="es-name") Name
+			input#es-name.form-control.form-control-sm([(ngModel)]="name" placeholder="none" autocomplete="off")
+		.entity-settings-row
+			label.entity-settings-label(for="es-tag" title="Used by other entities to reference this one") Tag
+			input#es-tag.form-control.form-control-sm([(ngModel)]="tag" placeholder="none" autocomplete="off")
+		.entity-settings-row
+			label.entity-settings-label(for="es-layer" title="Seasonal or holiday layer this entity is saved to") Layer
+			select#es-layer.form-select.form-select-sm([(ngModel)]="layer")
+				option(value="") base (always)
+				option(*ngFor="let l of layers" [value]="l") {{l}}
+		.entity-settings-row
+			span.entity-settings-label
+			label.entity-settings-check
+				input(type="checkbox" [(ngModel)]="editable")
+				|  Movable by players
+
+		.entity-settings-behavior(*ngFor="let b of behaviors; trackBy: trackKind")
+			.entity-settings-row
+				label.entity-settings-label([title]="b.hint" [attr.for]="'es-' + b.kind") {{b.label}}
+				ng-container(*ngIf="b.fixed")
+					span.entity-settings-fixed set by game code
+				ng-container(*ngIf="!b.fixed")
+					select.form-select.form-select-sm(
+						[id]="'es-' + b.kind" [ngModel]="b.action" (ngModelChange)="setAction(b, $event)")
+						option(value="") nothing
+						option(*ngFor="let a of actionsFor(b.kind)" [value]="a") {{a}}
+					button.editor-btn.editor-btn-sm(
+						*ngIf="b.action" type="button" (click)="toggleRaw(b)" [class.active]="b.raw" title="Edit arguments as JSON")
+						fa-icon([icon]="codeIcon" [fixedWidth]="true")
+
+			ng-container(*ngIf="!b.fixed && b.action")
+				textarea.form-control.form-control-sm.entity-settings-json(
+					*ngIf="b.raw" [(ngModel)]="b.json" rows="3" spellcheck="false" placeholder="{ }")
+				ng-container(*ngIf="!b.raw")
+					.entity-settings-row.entity-settings-arg(*ngFor="let f of b.fields")
+						label.entity-settings-label {{f.key}}
+						ng-container([ngSwitch]="f.type")
+							textarea.form-control.form-control-sm(*ngSwitchCase="'text'" [(ngModel)]="f.value" rows="2")
+							input.form-control.form-control-sm(*ngSwitchCase="'number'" type="number" [(ngModel)]="f.value")
+							input(*ngSwitchCase="'boolean'" type="checkbox" [(ngModel)]="f.value")
+							input.form-control.form-control-sm(
+								*ngSwitchDefault [(ngModel)]="f.value" autocomplete="off"
+								[attr.list]="f.key === 'item' ? 'es-items' : null")
+
+		details.entity-settings-options
+			summary Options (JSON)
+			textarea.form-control.form-control-sm.entity-settings-json([(ngModel)]="options" rows="3" spellcheck="false" placeholder="{ }")
+
+		.entity-settings-error(*ngIf="error") {{error}}
+
+		.entity-settings-actions
+			span.text-muted.small {{entity.type}} [{{entity.id}}]
+			button.editor-btn.editor-btn-sm(type="button" (click)="revert()" [disabled]="!dirty" title="Revert changes")
+				fa-icon([icon]="revertIcon" [fixedWidth]="true" flip="horizontal")
+			button.editor-btn.editor-btn-sm.entity-settings-apply(type="button" (click)="apply()" [disabled]="!dirty" title="Apply changes")
+				fa-icon([icon]="applyIcon" [fixedWidth]="true")
+				|  Apply
+
+	datalist#es-items
+		option(*ngFor="let n of itemNames" [value]="n")

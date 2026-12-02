@@ -1,153 +1,194 @@
-.d-flex
-	button.game-button.px-2((click)="toggleEditor()")
+.d-flex.align-items-start
+	button.game-button.px-2((click)="toggleEditor()" [class.active]="hasEditor" title="Map editor" aria-label="Map editor")
 		fa-icon([icon]="editIcon")
 
-	.d-flex.align-items-start.ps-2.pt-1(*ngIf="hasEditor")
-		.dropdown-menu.p-0(*ngIf="hasSelectedEntities" style="display: block; width: 500px; position: absolute; top: 36px; left: 0;")
-			.px-2
-				//- name
-				div
-					.row.form-group.mb-2
-						label.col-12.col-form-label
-							.float-end
-								button.btn.btn-xs.btn-dark.ms-1((click)="showEntitiesInfo()" title="Show info")
-									| info
-								button.btn.btn-xs.btn-danger.ms-1((click)="deleteEntities()" title="Delete entities")
-									fa-icon([icon]="deleteIcon")
-							| {{entityName}}
+	.editor-panel.ms-2(*ngIf="hasEditor")
+		.editor-toolbar(role="toolbar" aria-label="Map editor")
+			.editor-tools(role="group" aria-label="Tools")
+				button.editor-btn(
+					*ngFor="let t of tools"
+					type="button"
+					[class.active]="isTool(t.id)"
+					[attr.aria-pressed]="isTool(t.id)"
+					[title]="t.title"
+					(click)="setTool(t.id)")
+					fa-icon([icon]="t.icon" [fixedWidth]="true")
+					span.editor-tool-name {{t.name}}
 
-				//- position
-				div(*ngIf="singleEntity")
-					.row.form-group.mb-2
-						label.col-4.col-form-label
-							| position
-						label.col-1.col-form-label
-							| x
-						.col-3
-							input.form-control([(ngModel)]="entityX" type="number")
-						label.col-1.col-form-label
-							| y
-						.col-3
-							input.form-control([(ngModel)]="entityY" type="number")
+			ng-container(*ngIf="isTool('place')")
+				.editor-separator
+				.position-relative
+					button.editor-btn.editor-current(
+						type="button" (click)="togglePicker()" [class.active]="showPicker" title="Choose entity")
+						canvas.editor-current-preview([entityPreview]="editorEntity" [worldState]="game" width="24" height="24")
+						span.editor-current-name {{editorEntity}}
+						fa-icon.ms-1([icon]="caretIcon" size="xs")
+					entity-picker.editor-popup(
+						*ngIf="showPicker"
+						[names]="editorEntities"
+						[selected]="editorEntity"
+						[worldState]="game"
+						(selectedChange)="pickEntity($event)"
+						(close)="showPicker = false")
+				.editor-recent(*ngIf="recentEntities.length" aria-label="Recent entities")
+					button.editor-recent-item(
+						*ngFor="let name of recentEntities"
+						type="button"
+						[class.active]="name === editorEntity"
+						[title]="name"
+						(click)="pickEntity(name)")
+						canvas([entityPreview]="name" [worldState]="game" width="24" height="24")
+				button.editor-btn(
+					type="button" [class.active]="editor.snapToTile" (click)="toggleSnap()"
+					[attr.aria-pressed]="editor.snapToTile" title="Snap to tile center")
+					fa-icon([icon]="snapIcon" [fixedWidth]="true")
+				button.editor-btn(type="button" (click)="undo()" title="Undo last placed entity (Backspace)")
+					fa-icon([icon]="undoIcon" [fixedWidth]="true" flip="horizontal")
 
-				//- light
-				div(*ngIf="isLightEntity")
-					.row.form-group.mb-2
-						label.col-5.col-form-label
-							| light color
-						.col-7
-							color-picker([(color)]="entityLightColor")
-					.row.form-group.mb-2
-						label.col-5.col-form-label
-							| light scale ({{entityLightScale | number:'0.1-1'}})
-						.col-7.py-2
-							slider-bar([(value)]="entityLightScale" [min]="0" [max]="3")
+			ng-container(*ngIf="isTool('tile')")
+				.editor-separator
+				.position-relative
+					button.editor-btn.editor-current(
+						type="button" (click)="toggleTiles()" [class.active]="showTiles" title="Choose tile")
+						canvas.editor-current-tile([tilePreview]="editorTile" [season]="game.season" width="32" height="24")
+						span.editor-current-name {{editorTileName}}
+						fa-icon.ms-1([icon]="caretIcon" size="xs")
+					.editor-popup.editor-tiles(*ngIf="showTiles" role="listbox" aria-label="Tiles")
+						button.editor-tile(
+							*ngFor="let t of tileTypes"
+							type="button"
+							role="option"
+							[class.active]="t.type === editorTile"
+							[attr.aria-selected]="t.type === editorTile"
+							[title]="t.name"
+							(click)="pickTile(t.type)")
+							canvas([tilePreview]="t.type" [season]="game.season" width="80" height="60")
+							.editor-tile-name {{t.name}}
+				.editor-brush(role="group" aria-label="Brush size")
+					button.editor-btn(type="button" (click)="changeBrush(-1)" [disabled]="brushSize <= 1" title="Smaller brush")
+						fa-icon([icon]="minusIcon" [fixedWidth]="true")
+					.editor-brush-size(title="Brush size")
+						.editor-brush-glyph([style.width.px]="4 + brushSize * 2" [style.height.px]="4 + brushSize * 2")
+						span {{brushSize}}×{{brushSize}}
+					button.editor-btn(type="button" (click)="changeBrush(1)" [disabled]="brushSize >= 8" title="Bigger brush")
+						fa-icon([icon]="plusIcon" [fixedWidth]="true")
 
-				//- light sprite
-				div(*ngIf="isLightSpriteEntity")
-					.row.form-group.mb-2
-						label.col-5.col-form-label
-							| light sprite color
-						.col-7
-							color-picker([(color)]="entityLightSpriteColor")
-					.row.form-group.mb-2
-						label.col-4.col-form-label
-							| light sprite
-						label.col-1.col-form-label
-							| x
-						.col-3
-							input.form-control([(ngModel)]="entityLightSpriteX" type="number")
-						label.col-1.col-form-label
-							| y
-						.col-3
-							input.form-control([(ngModel)]="entityLightSpriteY" type="number")
-	
-		.editor-entity-group.position-relative
-			.btn-group
-				button.btn.btn-sm.btn-default.d-flex.align-items-center(
-					(click)="togglePicker()" [class.active]="showPicker" title="Pick entity")
-					canvas.editor-entity-preview.me-1([entityPreview]="editorEntity" [worldState]="game" width="20" height="20")
-					span.editor-entity-name {{editorEntity}}
-				button.btn.btn-sm.btn-default(
-					[btnHighlight]="placing" (click)="togglePlacing()"
-					title="Place entities with left click (right click to stop)")
-					fa-icon([icon]="placeIcon" [fixedWidth]="true")
-			entity-picker.editor-entity-picker(
-				*ngIf="showPicker"
-				[names]="editorEntities"
-				[selected]="editorEntity"
-				[worldState]="game"
-				(selectedChange)="pickEntity($event)"
-				(close)="showPicker = false")
+			ng-container(*ngIf="isTool('select')")
+				.editor-separator
+				span.editor-status {{selectedCount ? selectedCount + ' selected' : 'nothing selected'}}
+				button.editor-btn(
+					type="button" (click)="clearSelection()" [disabled]="!hasSelectedEntities" title="Clear selection")
+					fa-icon([icon]="closeIcon" [fixedWidth]="true")
+				button.editor-btn.editor-btn-danger(
+					type="button" (click)="deleteEntities()" [disabled]="!hasSelectedEntities" title="Delete selected (Delete)")
+					fa-icon([icon]="deleteIcon" [fixedWidth]="true")
 
-		.dropdown.ms-1(dropdown)
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				fa-icon([icon]="cogIcon")
-			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item((click)="clearLocalStorage()")
-					| Clear local storage
-				a.dropdown-item((click)="editorClear()" title="Remove all placed entities")
-					| Clear all entities
-				a.dropdown-item((click)="listEntities()" title="List all placed entities in console")
-					| List entities
-				a.dropdown-item((click)="toggleSnap(); $event.stopPropagation()" title="Place entities in the center of tiles")
-					fa-icon.me-1([icon]="editor.snapToTile ? checkIcon : emptyIcon" [fixedWidth]="true")
-					| Snap to tile
-				a.dropdown-item((click)="saveMap()" title="Save map and its seasonal layers to store folder")
-					| Save map
-				div(*ngIf="dev")
-					h6.dropdown-header Show (numpad 4)
-					a.dropdown-item(*ngFor="let field of showFields" (click)="toggleShow(field); $event.stopPropagation()")
-						fa-icon.me-1([icon]="isShow(field) ? checkIcon : emptyIcon" [fixedWidth]="true")
-						| {{field}}
+			.editor-separator
+			.dropdown(dropdown autoClose="outsideClick")
+				button.editor-btn.dropdown-toggle(dropdownToggle type="button" title="Editor settings")
+					fa-icon([icon]="cogIcon" [fixedWidth]="true")
+				.dropdown-menu.editor-settings(*dropdownMenu)
+					h6.dropdown-header Map
+					a.dropdown-item((click)="saveMap()" title="Save map and its seasonal layers to store folder")
+						fa-icon.me-2([icon]="saveIcon" [fixedWidth]="true")
+						| Save map…
+					a.dropdown-item.text-warning(*ngIf="dev" (click)="overwriteMap()" title="Dev only: replace src/maps JSON files this map was loaded from")
+						fa-icon.me-2([icon]="saveIcon" [fixedWidth]="true")
+						| Overwrite source map
+					a.dropdown-item((click)="listEntities()" title="List all placed entities in console")
+						fa-icon.me-2([icon]="emptyIcon" [fixedWidth]="true")
+						| List placed entities
+					a.dropdown-item.text-danger((click)="editorClear()" title="Remove all entities placed with the editor")
+						fa-icon.me-2([icon]="deleteIcon" [fixedWidth]="true")
+						| Clear placed entities
+					.dropdown-divider
+					h6.dropdown-header Lighting
+					.px-3.pb-2
+						.d-flex.align-items-center.justify-content-between.mb-1
+							custom-checkbox.mb-0([(checked)]="editor.customLight") Custom light color
+						color-picker([(color)]="editor.lightColor" [isDisabled]="!editor.customLight")
+						label.mt-2.mb-1.small Shadow opacity ({{shadowOpacity}})
+						slider-bar([(value)]="shadowOpacity" [min]="0" [max]="255")
+					.dropdown-divider
+					h6.dropdown-header Renderer
+					a.dropdown-item(*ngFor="let e of engines" (click)="setEngine(e)")
+						fa-icon.me-2([icon]="isActiveEngine(e) ? checkIcon : emptyIcon" [fixedWidth]="true")
+						| {{e.name}}
+					ng-container(*ngIf="dev")
+						.dropdown-divider
+						h6.dropdown-header Show (numpad 4)
+						a.dropdown-item(*ngFor="let field of showFields" (click)="toggleShow(field)")
+							fa-icon.me-2([icon]="isShow(field) ? checkIcon : emptyIcon" [fixedWidth]="true")
+							| {{field}}
+					.dropdown-divider
+					a.dropdown-item((click)="clearLocalStorage()")
+						fa-icon.me-2([icon]="emptyIcon" [fixedWidth]="true")
+						| Clear local storage
 
-		button.btn.btn-sm.btn-default.ms-1(
-			[btnHighlight]="selectingEntities" (click)="toggleSelecting()" title="Select entities")
-			fa-icon([icon]="selectIcon")
+			ng-container(*ngIf="hasElevation")
+				span.editor-status elevation: {{editorElevation}}
+				span.editor-status special: {{editorSpecial}}
 
-		.dropdown.ms-1(dropdown)
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				| tile: {{tiles[editorTile + 1]}}
-			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item(*ngFor="let t of tiles; let i = index" (click)="editorTile = i - 1")
-					| {{t}}
+		.editor-hint
+			span(*ngFor="let h of hint") {{h}}
 
-		.dropdown.ms-1(dropdown)
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				| brush: {{editor.brushSize}}
-			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item((click)="editor.brushSize = 1") 1
-				a.dropdown-item((click)="editor.brushSize = 2") 2
-				a.dropdown-item((click)="editor.brushSize = 3") 3
-				a.dropdown-item((click)="editor.brushSize = 4") 4
-				a.dropdown-item((click)="editor.brushSize = 5") 5
-				a.dropdown-item((click)="editor.brushSize = 6") 6
+		.editor-popup.editor-details(*ngIf="isTool('select') && hasSelectedEntities")
+			.d-flex.align-items-center.mb-2
+				canvas.editor-current-preview.me-2(
+					*ngIf="selectedEntityNames.length === 1"
+					[entityPreview]="selectedEntityNames[0]" [worldState]="game" width="24" height="24")
+				.flex-grow-1.text-truncate
+					b(*ngIf="singleEntity") {{entityName}}
+					ng-container(*ngIf="!singleEntity")
+						b {{selectedCount}} entities
+						span.text-muted.ms-1 {{entityName}}
+				button.editor-btn.editor-btn-sm.ms-1((click)="selectSameType()" title="Select all entities of the same type on the map")
+					fa-icon([icon]="selectIcon" [fixedWidth]="true")
+				button.editor-btn.editor-btn-sm.ms-1((click)="showEntitiesInfo()" title="Log entities to console")
+					fa-icon([icon]="infoIcon" [fixedWidth]="true")
+				button.editor-btn.editor-btn-sm.editor-btn-danger.ms-1((click)="deleteEntities()" title="Delete selected (Delete)")
+					fa-icon([icon]="deleteIcon" [fixedWidth]="true")
 
-		.dropdown.ms-1(dropdown [autoClose]="false")
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				| global
-			.dropdown-menu(*dropdownMenu style="width: 400px")
-				button(style="display: block; width: 0; height: 0;")
-				.px-2
-					.row.form-group
-						label.col-5.col-form-label.d-flex.justify-content-between
-							| light color
-							custom-checkbox([(checked)]="editor.customLight")
-						.col-7
-							color-picker([(color)]="editor.lightColor" [isDisabled]="!editor.customLight")
-					.row.form-group.mb-0
-						label.col-5.col-form-label shadow opacity ({{shadowOpacity}})
-						.col-7.py-2
-							slider-bar([(value)]="shadowOpacity" [min]="0" [max]="255")
+			.editor-selection(*ngIf="!singleEntity")
+				button.editor-selection-item(
+					*ngFor="let g of selectionGroups"
+					type="button"
+					[title]="'Select only ' + g.name"
+					(click)="selectOnly(g.type)")
+					canvas([entityPreview]="g.name" [worldState]="game" width="24" height="24")
+					span {{g.count}}
 
-		.dropdown.ms-1(dropdown)
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				| engine
-			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item(*ngFor="let e of engines" (click)="setEngine(e)" [class.active]="isActiveEngine(e)")
-					| {{e.name}}
+			.row.g-2.align-items-center.mb-2(*ngIf="singleEntity")
+				label.col-3.mb-0 position
+				.col-auto x
+				.col
+					input.form-control.form-control-sm([(ngModel)]="entityX" type="number" step="0.03125" aria-label="x")
+				.col-auto y
+				.col
+					input.form-control.form-control-sm([(ngModel)]="entityY" type="number" step="0.041666" aria-label="y")
 
-		.btn.btn-sm.btn-default.disabled.ms-1(*ngIf="hasElevation")
-			| elevation: {{editorElevation}}
-		.btn.btn-sm.btn-default.disabled.ms-1(*ngIf="hasElevation")
-			| special: {{editorSpecial}}
+			ng-container(*ngIf="isLightEntity")
+				.row.g-2.align-items-center.mb-2
+					label.col-5.mb-0 light color
+					.col-7
+						color-picker([(color)]="entityLightColor")
+				.row.g-2.align-items-center.mb-2
+					label.col-5.mb-0 light scale ({{entityLightScale | number:'0.1-1'}})
+					.col-7
+						slider-bar([(value)]="entityLightScale" [min]="0" [max]="3")
+
+			ng-container(*ngIf="isLightSpriteEntity")
+				.row.g-2.align-items-center.mb-2
+					label.col-5.mb-0 light sprite color
+					.col-7
+						color-picker([(color)]="entityLightSpriteColor")
+				.row.g-2.align-items-center.mb-2
+					label.col-3.mb-0 light sprite
+					.col-auto x
+					.col
+						input.form-control.form-control-sm([(ngModel)]="entityLightSpriteX" type="number" aria-label="light sprite x")
+					.col-auto y
+					.col
+						input.form-control.form-control-sm([(ngModel)]="entityLightSpriteY" type="number" aria-label="light sprite y")
+
+			entity-settings(*ngIf="singleEntity" [entityId]="editor.selectedEntities[0].id" [itemNames]="editorEntities")

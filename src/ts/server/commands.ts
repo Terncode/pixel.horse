@@ -27,7 +27,7 @@ import {
 	findEntities, updateMapState, loadMapFromFile, saveMapToFile, saveEntitiesToFile, getSizeOfMap,
 	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap
 } from './serverMap';
-import { saveMapFiles } from './mapFiles';
+import { saveMapFiles, overwriteMapFiles } from './mapFiles';
 import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
 import { PartyService } from './services/party';
 import { swapCharacter } from './characterUtils';
@@ -478,6 +478,21 @@ export function createCommands(world: World): Command[] {
 
 				return `saved ${saved.join(', ')}${warnings.length ? ` (${warnings.length} warnings, see log)` : ''}`;
 			});
+		}),
+		DEVELOPMENT && command(['overwritemap'], '/overwritemap - overwrite source map files in src/maps', 'superadmin', (_, client) => {
+			try {
+				const { saved, warnings } = overwriteMapFiles(client.map);
+
+				for (const warning of warnings) {
+					logger.warn(warning);
+				}
+
+				saySystem(client, `overwritten ${saved.join(', ')}${warnings.length ? ` (${warnings.length} warnings, see log)` : ''}`);
+			}
+			catch (e) {
+				logger.error(e);
+				saySystem(client, `failed to overwrite map: ${(e as Error).message}`);
+			}
 		}),
 		command(['savetiles'], '/savetiles <file name> - save map tiles to file', 'superadmin', (_, client, message) => {
 			execWithFileName(client, message, async fileName => {

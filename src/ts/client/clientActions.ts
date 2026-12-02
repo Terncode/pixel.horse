@@ -1,7 +1,8 @@
 import { NgZone } from '@angular/core';
 import {
 	MapInfo, WorldState, PartyMember, PartyFlags, Action, NotificationFlags, Pony, LeaveReason,
-	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap
+	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap,
+	EditorEntityInfo, EditorBehaviorInfo
 } from '../common/interfaces';
 import { hasFlag, findById } from '../common/utils';
 import { setTileAtRegion, findEntityById, createWorldMap, removeRegions, updateMapState } from './worldMap';
@@ -256,6 +257,12 @@ export class ClientActions extends ClientActionsTemplate {
 		if (DEVELOPMENT || BETA) {
 			const list = value.map(({ name, x, y }) => `${name}(${x.toFixed(2)}, ${y.toFixed(2)})`).join('\n');
 			console.log(`ENTITIES:\n${list}`);
+		}
+	}
+	// @Method({ binary: [Bin.Obj, Bin.Obj] })
+	editorEntityInfo(entities: EditorEntityInfo[], info: EditorBehaviorInfo) {
+		if (BETA) {
+			this.game.onEditorEntityInfo.next({ entities, info });
 		}
 	}
 	// @Method({ binary: [Bin.Obj] })

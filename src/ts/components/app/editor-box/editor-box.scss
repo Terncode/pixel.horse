@@ -1,20 +1,233 @@
-.editor-entity-preview {
-	width: 20px;
-	height: 20px;
+@import '../../../../styles/partials/variables';
+@import 'editor-buttons';
+
+$editor-panel-bg: rgba(0, 0, 0, 0.55);
+$editor-popup-bg: rgba(20, 20, 20, 0.95);
+$editor-hover-bg: rgba(255, 255, 255, 0.12);
+$editor-line: rgba(255, 255, 255, 0.15);
+
+.editor-panel {
+	position: relative;
+	padding-top: 2px;
+	color: #fff;
+}
+
+.editor-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	background: $editor-panel-bg;
+	border-radius: 8px;
+}
+
+.editor-tools {
+	display: flex;
+	gap: 2px;
+}
+
+.editor-separator {
+	align-self: stretch;
+	width: 1px;
+	margin: 3px 3px;
+	background: $editor-line;
+}
+
+.editor-tool-name {
+	@media (max-width: 800px) {
+		display: none;
+	}
+}
+
+.editor-current {
+	max-width: 220px;
+}
+
+.editor-current-preview {
+	flex: 0 0 auto;
+	width: 24px;
+	height: 24px;
 	image-rendering: pixelated;
 }
 
-.editor-entity-name {
-	max-width: 140px;
+.editor-current-tile {
+	flex: 0 0 auto;
+	width: 32px;
+	height: 24px;
+	border-radius: 3px;
+}
+
+.editor-current-name {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.editor-entity-picker {
+.editor-recent {
+	display: flex;
+	gap: 2px;
+}
+
+.editor-recent-item,
+.editor-selection-item {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	cursor: pointer;
+
+	&:hover {
+		background: $editor-hover-bg;
+	}
+
+	&.active {
+		border-color: $link-color;
+		background: rgba($link-color, 0.25);
+	}
+
+	canvas {
+		width: 24px;
+		height: 24px;
+		image-rendering: pixelated;
+	}
+}
+
+.editor-brush {
+	display: flex;
+	align-items: center;
+}
+
+.editor-brush-size {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 60px;
+	font-size: 12px;
+	text-shadow: 0 0 2px #000;
+}
+
+.editor-brush-glyph {
+	border: 1px solid #fff;
+	background: rgba(255, 255, 255, 0.25);
+}
+
+.editor-status {
+	padding: 0 6px;
+	font-size: 12px;
+	white-space: nowrap;
+	text-shadow: 0 0 2px #000;
+}
+
+.editor-hint {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	margin-top: 3px;
+	padding: 0 6px;
+	font-size: 11px;
+	color: #fff;
+	text-shadow: 0 0 3px #000, 0 0 2px #000;
+	pointer-events: none;
+}
+
+.editor-popup {
 	position: absolute;
 	top: 100%;
 	left: 0;
-	margin-top: 4px;
+	margin-top: 6px;
 	z-index: 1000;
+	color: $body-color;
+}
+
+.editor-tiles {
+	display: grid;
+	grid-template-columns: repeat(4, 88px);
+	gap: 4px;
+	padding: 6px;
+	background: $editor-popup-bg;
+	border-radius: 8px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.editor-tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 3px;
+	color: $body-color;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	cursor: pointer;
+
+	&:hover {
+		background: $editor-hover-bg;
+	}
+
+	&.active {
+		border-color: $link-color;
+		background: rgba($link-color, 0.25);
+	}
+
+	canvas {
+		width: 80px;
+		height: 60px;
+		border-radius: 3px;
+	}
+}
+
+.editor-tile-name {
+	width: 100%;
+	margin-top: 3px;
+	font-size: 10px;
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.editor-details {
+	top: auto;
+	width: 380px;
+	max-height: calc(100vh - 90px);
+	overflow-y: auto;
+	max-width: calc(100vw - 80px);
+	padding: 8px;
+	font-size: 12px;
+	background: $editor-popup-bg;
+	border-radius: 8px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+
+	.form-control {
+		background: rgba(255, 255, 255, 0.08);
+		border-color: $editor-line;
+	}
+}
+
+.editor-selection {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin-bottom: 4px;
+}
+
+.editor-selection-item {
+	position: relative;
+	width: auto;
+	min-width: 30px;
+	padding: 0 4px;
+	gap: 3px;
+	color: $body-color;
+	font-size: 11px;
+}
+
+.editor-settings {
+	min-width: 260px;
 }

@@ -1,9 +1,8 @@
 .entity-picker
 	.entity-picker-header.d-flex.align-items-center.p-1
-		.input-group.input-group-sm.flex-grow-1
-			span.input-group-text
-				fa-icon([icon]="searchIcon" [fixedWidth]="true")
-			input.form-control(
+		.entity-picker-search.flex-grow-1
+			fa-icon.entity-picker-search-icon([icon]="searchIcon" [fixedWidth]="true")
+			input.form-control.form-control-sm(
 				#searchInput
 				[ngModel]="search"
 				(ngModelChange)="setSearch($event)"
@@ -11,7 +10,7 @@
 				placeholder="search entities"
 				aria-label="Search entities")
 		span.text-muted.small.mx-2 {{filtered.length}}
-		button.btn.btn-sm.btn-default((click)="closePicker()" title="Close" aria-label="Close")
+		button.entity-picker-close(type="button" (click)="closePicker()" title="Close" aria-label="Close")
 			fa-icon([icon]="closeIcon" [fixedWidth]="true")
 	.entity-picker-list(#list)
 		button.entity-picker-item(

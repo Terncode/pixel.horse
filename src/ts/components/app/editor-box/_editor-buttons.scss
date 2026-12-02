@@ -1,0 +1,61 @@
+$editor-btn-hover-bg: rgba(255, 255, 255, 0.12);
+
+.editor-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 30px;
+	height: 30px;
+	padding: 0 7px;
+	color: #fff;
+	font-size: 13px;
+	line-height: 1;
+	background: transparent;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+	text-shadow: 0 0 2px #000;
+
+	fa-icon {
+		filter: drop-shadow(0 0 1px #000);
+	}
+
+	&:hover:not(:disabled) {
+		background: $editor-btn-hover-bg;
+	}
+
+	&:focus-visible {
+		outline: 2px solid rgba($link-color, 0.8);
+		outline-offset: -2px;
+	}
+
+	&.active,
+	&[aria-pressed="true"] {
+		background: $link-color;
+		text-shadow: none;
+
+		fa-icon {
+			filter: none;
+		}
+	}
+
+	&:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	&.dropdown-toggle::after {
+		margin-left: 2px;
+	}
+}
+
+.editor-btn-danger:hover:not(:disabled) {
+	background: rgba($danger, 0.8);
+}
+
+.editor-btn-sm {
+	min-width: 26px;
+	height: 26px;
+	padding: 0 5px;
+}

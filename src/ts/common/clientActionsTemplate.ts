@@ -1,7 +1,7 @@
 import { Method, SocketClient, Bin, getMethods } from 'ag-sockets/dist/browser';
 import {
 	MapInfo, WorldState, PartyFlags, Action, NotificationFlags, LeaveReason,
-	SayData, MapState, PonyData, FriendStatusData} from './interfaces';
+	SayData, MapState, PonyData, FriendStatusData, EditorEntityInfo, EditorBehaviorInfo} from './interfaces';
 const BinEntityId = Bin.U32;
 const BinEntityPlayerState = Bin.U8;
 const BinNotificationId = Bin.U16;
@@ -48,6 +48,8 @@ export class ClientActionsTemplate implements SocketClient {
     entityInfo(_id: number, _name: string, _crc: number, _nameBad: boolean) {}
     @Method({ binary: [Bin.Obj] })
     entityList(_value: { name: string; x: number; y: number; }[]) {}
+    @Method({ binary: [Bin.Obj, Bin.Obj] })
+    editorEntityInfo(_entities: EditorEntityInfo[], _info: EditorBehaviorInfo) {}
     @Method({ binary: [Bin.Obj] })
     testPositions(_data: { frame: number; x: number | undefined; y: number | undefined; moved: boolean; }[]) {}
 }

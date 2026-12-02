@@ -38,6 +38,7 @@ const interactActions = new Map<string, InteractFactory>();
 const boopActions = new Map<string, BoopFactory>();
 const updateActions = new Map<string, UpdateFactory>();
 
+const argsTemplates = new Map<string, any>();
 const definitions = new WeakMap<BehaviorCallback, BehaviorDef>();
 const derived = new WeakSet<BehaviorCallback>();
 
@@ -59,20 +60,33 @@ function getProperty(kind: BehaviorKind): 'interact' | 'trigger' | 'boop' | 'ser
 	return kind === 'update' ? 'serverUpdate' : kind;
 }
 
-export function registerInteractAction(action: string, factory: InteractFactory) {
+function setArgsTemplate(kind: string, action: string, template: any) {
+	if (template !== undefined) {
+		argsTemplates.set(`${kind}:${action}`, template);
+	}
+}
+
+export function registerInteractAction(action: string, factory: InteractFactory, argsTemplate?: any) {
 	interactActions.set(action, factory);
+	setArgsTemplate('interact', action, argsTemplate);
 }
 
-export function registerBoopAction(action: string, factory: BoopFactory) {
+export function registerBoopAction(action: string, factory: BoopFactory, argsTemplate?: any) {
 	boopActions.set(action, factory);
+	setArgsTemplate('boop', action, argsTemplate);
 }
 
-export function registerUpdateAction(action: string, factory: UpdateFactory) {
+export function registerUpdateAction(action: string, factory: UpdateFactory, argsTemplate?: any) {
 	updateActions.set(action, factory);
+	setArgsTemplate('update', action, argsTemplate);
 }
 
 export function getBehaviorActions(kind: BehaviorKind) {
 	return Array.from(getRegistry(kind).keys());
+}
+
+export function getBehaviorArgsTemplate(kind: BehaviorKind, action: string): any {
+	return argsTemplates.get(`${kind === 'trigger' ? 'interact' : kind}:${action}`);
 }
 
 export function markDerivedBehavior<T extends BehaviorCallback>(callback: T): T {
@@ -197,7 +211,7 @@ export interface GoToMapArgs {
 registerInteractAction('goToMap', ({ map, spawn, publicMap }: GoToMapArgs, { world, map: current }) => {
 	const target = (publicMap !== undefined && current.usage !== MapUsage.Party) ? publicMap : map;
 	return (_, client) => goToMap(world, client, target || '', spawn);
-});
+}, { map: '', spawn: '' });
 
 export interface GiveArgs {
 	item: string;
@@ -221,16 +235,16 @@ export function give(type: number, message?: string): Interact {
 	}, { action: 'give', args });
 }
 
-registerInteractAction('give', ({ item, message }: GiveArgs) => give(getItemType(item), message));
+registerInteractAction('give', ({ item, message }: GiveArgs) => give(getItemType(item), message), { item: '', message: '' });
 
 registerInteractAction('hold', ({ item }: { item: string; }) => {
 	const type = getItemType(item);
 	return (_, client) => holdItem(client.pony, type);
-});
+}, { item: '' });
 
 registerInteractAction('say', ({ text }: { text: string; }) => {
 	return (entity, client) => sayTo(client, entity, text, MessageType.System);
-});
+}, { text: '' });
 
 export function say(text: string): Interact {
 	return interactBehavior({ action: 'say', args: { text } });
@@ -352,7 +366,7 @@ registerUpdateAction('bunny', ({ waypoints }: BunnyArgs, _, entity) => {
 			}
 		}
 	};
-});
+}, { waypoints: [] });
 
 export interface GhostArgs {
 	anims: number[];
@@ -395,7 +409,7 @@ registerUpdateAction('ghost', ({ anims, hooves: hoovesTag }: GhostArgs, ctx, gho
 			reset = true;
 		}
 	};
-});
+}, { anims: [], hooves: '' });
 
 registerUpdateAction('eyes', (_, __, entity) => {
 	let delay = 5;

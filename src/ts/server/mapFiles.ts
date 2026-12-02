@@ -135,12 +135,17 @@ export function saveMapFiles(map: ServerMap, path: string, name: string) {
 	const saved: string[] = [];
 
 	const base = saveMap(map, {
-		saveTiles: true, saveSpawns: true, saveLockedTiles: !files, saveWalls: true, saveEntities: true,
+		saveTiles: true, saveSpawns: true, saveLockedTiles: true, saveWalls: true, saveEntities: true,
 		filter: e => e.layer === undefined, warn,
 	});
 
-	if (files && files.base.lockedTiles) {
-		base.lockedTiles = files.base.lockedTiles;
+	if (files) {
+		if (files.base.lockedTiles) {
+			base.lockedTiles = files.base.lockedTiles;
+		}
+		else {
+			delete base.lockedTiles;
+		}
 	}
 
 	fs.writeFileSync(`${path}/${name}.json`, stringifyMapData(base), 'utf8');
@@ -175,4 +180,18 @@ export function saveMapFiles(map: ServerMap, path: string, name: string) {
 	});
 
 	return { saved, warnings };
+}
+
+export function overwriteMapFiles(map: ServerMap) {
+	const files = getMapFiles(map);
+
+	if (!files) {
+		throw new Error('map was not loaded from map files');
+	}
+
+	const result = saveMapFiles(map, getMapsPath(), files.name);
+	const updated = readMapFiles(files.name);
+	files.base = updated.base;
+	files.layers = updated.layers;
+	return { name: files.name, ...result };
 }

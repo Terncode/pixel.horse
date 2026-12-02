@@ -1,0 +1,113 @@
+@import '../../../../styles/partials/variables';
+@import 'editor-buttons';
+
+.entity-settings {
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid rgba(255, 255, 255, 0.15);
+
+	.form-control,
+	.form-select {
+		color: #fff;
+		background-color: rgba(255, 255, 255, 0.08);
+		border-color: rgba(255, 255, 255, 0.15);
+	}
+
+	.form-select option {
+		color: #fff;
+		background: #222;
+	}
+}
+
+.entity-settings-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 4px;
+
+	> .form-control,
+	> .form-select {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+}
+
+.entity-settings-label {
+	flex: 0 0 76px;
+	margin: 0;
+	color: $text-muted;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.entity-settings-check {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+	cursor: pointer;
+}
+
+.entity-settings-behavior {
+	margin-top: 6px;
+}
+
+.entity-settings-arg {
+	padding-left: 12px;
+
+	.entity-settings-label {
+		flex-basis: 64px;
+	}
+}
+
+.entity-settings-json {
+	margin: 0 0 4px 82px;
+	width: calc(100% - 82px);
+	font-family: monospace;
+	font-size: 11px;
+}
+
+.entity-settings-fixed {
+	color: $text-muted;
+	font-style: italic;
+}
+
+.entity-settings-options {
+	margin-top: 6px;
+
+	summary {
+		color: $text-muted;
+		cursor: pointer;
+	}
+
+	.entity-settings-json {
+		margin: 4px 0 0;
+		width: 100%;
+	}
+}
+
+.entity-settings-error {
+	margin-top: 6px;
+	color: $danger;
+}
+
+.entity-settings-loading {
+	color: $text-muted;
+}
+
+.entity-settings-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 4px;
+	margin-top: 8px;
+
+	> span {
+		margin-right: auto;
+	}
+}
+
+.entity-settings-apply:not(:disabled) {
+	background: $link-color;
+}

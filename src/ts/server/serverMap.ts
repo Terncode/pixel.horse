@@ -331,6 +331,14 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 		data.lockedTiles = encodeLockedTiles(map.lockedTiles);
 	}
 
+	if (saveOptions.saveWalls) {
+		const controller = map.controllers.find(c => c.toggleWall) as WallController | undefined;
+
+		if (controller) {
+			data.walls = controller.serialize();
+		}
+	}
+
 	if (saveOptions.saveEntities) {
 		const filter = saveOptions.filter;
 		const entities = findEntities(map, entity => isSaveableEntity(entity)
@@ -338,14 +346,6 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 			&& (!filter || filter(entity)));
 
 		data.entities = serializeEntities(entities, saveOptions.warn);
-	}
-
-	if (saveOptions.saveWalls) {
-		const controller = map.controllers.find(c => c.toggleWall) as WallController | undefined;
-
-		if (controller) {
-			data.walls = controller.serialize();
-		}
 	}
 
 	return data;

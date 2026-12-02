@@ -17,6 +17,8 @@ import { Account } from './account/account';
 import { Character } from './character/character';
 import { EditorBox } from './editor-box/editor-box';
 import { EntityPicker, EntityPreviewCanvas } from './entity-picker/entity-picker';
+import { TilePreviewCanvas } from './editor-box/tile-preview';
+import { EntitySettings } from './editor-box/entity-settings';
 
 import { AuthGuard } from '../services/authGuard';
 import { RollbarService, rollbarFactory, RollbarErrorHandler } from '../services/rollbarErrorHandler';
@@ -55,6 +57,8 @@ export const routes: Routes = [
 		EditorBox,
 		EntityPicker,
 		EntityPreviewCanvas,
+		TilePreviewCanvas,
+		EntitySettings,
 	],
 	providers: [
 		provideZoneChangeDetection(),

@@ -10,10 +10,44 @@
 	width: 420px;
 	max-width: calc(100vw - 20px);
 	height: 60vh;
-	background: $dark-bg;
-	border: 1px solid $border-color;
-	border-radius: $border-radius-lg;
-	box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+	background: rgba(20, 20, 20, 0.95);
+	border-radius: 8px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.entity-picker-search {
+	position: relative;
+
+	.form-control {
+		padding-left: 28px;
+		color: #fff;
+		background: rgba(255, 255, 255, 0.08);
+		border-color: rgba(255, 255, 255, 0.15);
+	}
+}
+
+.entity-picker-search-icon {
+	position: absolute;
+	top: 50%;
+	left: 8px;
+	transform: translateY(-50%);
+	color: $text-muted;
+	pointer-events: none;
+}
+
+.entity-picker-close {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	color: #fff;
+	background: transparent;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+
+	&:hover {
+		background: rgba(255, 255, 255, 0.12);
+	}
 }
 
 .entity-picker-list {
@@ -34,29 +68,27 @@
 	min-width: 0;
 	padding: 2px;
 	color: $body-color;
-	background: $body-bg;
+	background: transparent;
 	border: 1px solid transparent;
-	border-radius: $border-radius-sm;
+	border-radius: 6px;
 	cursor: pointer;
 
 	&:hover {
-		border-color: $border-color;
-		background: lighten($body-bg, 5%);
+		background: rgba(255, 255, 255, 0.12);
 	}
 
 	&.active {
 		border-color: $link-color;
-		background: lighten($body-bg, 8%);
+		background: rgba($link-color, 0.25);
 	}
 
 	canvas {
 		width: 64px;
 		height: 64px;
 		image-rendering: pixelated;
-		background: repeating-conic-gradient(#3a3a3a 0% 25%, #444 0% 50%) 50% / 16px 16px;
-
 		&.entity-preview-empty {
-			background: #2a2a2a;
+			background: rgba(255, 255, 255, 0.05);
+			border-radius: 4px;
 		}
 	}
 }
@@ -70,8 +102,4 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.input-group-text {
-	color: #000;
 }

@@ -1121,13 +1121,69 @@ export interface EditorPartyAction {
 	type: 'party';
 }
 
+export interface EditorInspectAction {
+	type: 'inspect';
+	entities: number[];
+}
+
+export interface EditorUpdateAction {
+	type: 'update';
+	id: number;
+	data: EditorEntityData;
+}
+
+export type EditorBehaviorKind = 'interact' | 'trigger' | 'boop' | 'update';
+
+export const editorBehaviorKinds: EditorBehaviorKind[] = ['interact', 'trigger', 'boop', 'update'];
+
+export interface EditorBehavior {
+	action: string;
+	args?: any;
+}
+
+export interface EditorEntityData {
+	name?: string;
+	tag?: string;
+	editable?: boolean;
+	layer?: string;
+	options?: any;
+	interact?: EditorBehavior | null;
+	trigger?: EditorBehavior | null;
+	boop?: EditorBehavior | null;
+	update?: EditorBehavior | null;
+}
+
+export interface EditorEntityInfo {
+	id: number;
+	type: string;
+	data: EditorEntityData;
+	canInteract: boolean;
+	canTrigger: boolean;
+	fixed: EditorBehaviorKind[];
+}
+
+export interface EditorBehaviorInfo {
+	actions: { [K in EditorBehaviorKind]: string[]; };
+	templates: { [key: string]: any; };
+	layers: string[];
+}
+
+export type EditorTool = '' | 'select' | 'place' | 'tile';
+
+export interface EditorPick {
+	entityType?: number;
+	tile?: TileType;
+}
+
 export type EditorAction =
 	EditorPlaceAction |
 	EditorMoveAction |
 	EditorRemoveAction |
 	EditorOtherAction |
 	EditorTileAction |
-	EditorPartyAction;
+	EditorPartyAction |
+	EditorInspectAction |
+	EditorUpdateAction;
 
 export const enum SelectFlags {
 	None = 0,

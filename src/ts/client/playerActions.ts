@@ -1,4 +1,4 @@
-import { isCommand, processCommand, hasFlag, includes, point } from '../common/utils';
+import { isCommand, processCommand, hasFlag, point } from '../common/utils';
 import { canPonyLie, canPonyFlyUp, canPonyStand, canPonySit, doBoopPonyAction } from './pony';
 import { PonyTownGame } from './game';
 import {
@@ -8,7 +8,7 @@ import {
 import { EntityState, Action, Pony, ChatType, EntityFlags, Point, TileType } from '../common/interfaces';
 import { FLY_DELAY } from '../common/constants';
 import { randomString } from '../common/stringUtils';
-import { pickEntitiesByRect, pickAnyEntities } from './worldMap';
+import { pickEntitiesByRect } from './worldMap';
 import { centerPoint } from '../common/rect';
 import { pointToWorld, roundPositionX, roundPositionY } from '../common/positionUtils';
 import { hammer, shovel } from '../common/entities';
@@ -214,24 +214,6 @@ export function toggleWall(game: PonyTownGame, hover: Point) {
 			game.send(server => server.changeTile(x, y + 1, TileType.WallH));
 		}
 	}
-}
-
-export function editorSelectEntities(game: PonyTownGame, hover: Point, shift: boolean) {
-	game.apply(() => {
-		const entities = pickAnyEntities(game.map, hover);
-
-		if (shift) {
-			const entity = entities.filter(e => !includes(game.editor.selectedEntities, e))[0];
-			if (entity) {
-				game.editor.selectedEntities.push(entity);
-			}
-		}
-		else {
-			const index = entities.findIndex(e => includes(game.editor.selectedEntities, e));
-			const entity = entities[(index + 1) % entities.length];
-			game.editor.selectedEntities = entity ? [entity] : [];
-		}
-	});
 }
 
 export function editorDragEntities(game: PonyTownGame, hover: Point, buttonPressed: boolean) {

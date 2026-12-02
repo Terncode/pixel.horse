@@ -38,6 +38,7 @@ import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { getTile } from '../common/tileUtils';
 import { MapFlags } from '../common/commonInterfaces';
+import { getEditorEntityInfo, getEditorBehaviorInfo, applyEditorEntityData } from './editorEntities';
 
 interface AddedEntity {
 	name: string;
@@ -60,6 +61,7 @@ const playerActionNames = [
 
 const editorAdded = new Map<string, AddedEntity[]>();
 const MAX_EDITOR_BRUSH_SIZE = 16;
+const MAX_EDITOR_INSPECT = 100;
 const MAX_NOTE_LENGTH = 2000;
 const debugRate = DEVELOPMENT ? '1000/s' : '';
 
@@ -754,6 +756,40 @@ export class ServerActions implements IServerActions, SocketServer {
 								this.world.setTile(this.map, x + ix, y + iy, tile);
 							}
 						}
+					}
+
+					break;
+				}
+				case 'inspect': {
+					if (!Array.isArray(action.entities)) {
+						throw new Error(`Invalid editor action (inspect)`);
+					}
+
+					const infos = action.entities
+						.slice(0, MAX_EDITOR_INSPECT)
+						.map(id => this.world.getEntityById(id))
+						.filter(e => !!e && e.type !== PONY_TYPE)
+						.map(e => getEditorEntityInfo(e!));
+
+					this.client.editorEntityInfo(infos, getEditorBehaviorInfo(this.map));
+					break;
+				}
+				case 'update': {
+					validateNumber(action.id, 'id');
+					const entity = this.world.getEntityById(action.id);
+
+					if (!entity || entity.type === PONY_TYPE) {
+						saySystem(this.client, 'Entity not found');
+						break;
+					}
+
+					try {
+						applyEditorEntityData(this.world, this.map, entity, action.data);
+						this.client.editorEntityInfo([getEditorEntityInfo(entity)], getEditorBehaviorInfo(this.map));
+						saySystem(this.client, 'Entity updated');
+					}
+					catch (e) {
+						saySystem(this.client, `Failed to update entity: ${(e as Error).message}`);
 					}
 
 					break;
