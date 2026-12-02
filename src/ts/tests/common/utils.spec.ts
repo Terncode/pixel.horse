@@ -5,7 +5,7 @@ import { spy, assert, SinonFakeTimers, useFakeTimers } from 'sinon';
 import {
 	arraysEqual, removeItem, removeById, dispose, fromNow, clamp, normalize,
 	toInt, hasFlag, setFlag, at, findById, distance, contains, maxDate, minDate,
-	flatten, includes, isCommand, processCommand, collidersIntersect, formatDuration, att
+	flatten, includes, isCommand, processCommand, collidersIntersect, formatDuration, att, getTimeFrame
 } from '../../common/utils';
 import { rect } from '../../common/rect';
 
@@ -129,6 +129,27 @@ describe('utils', () => {
 
 		it('returns normalized vector', () => {
 			expect(normalize(0, -5)).eql({ x: 0, y: -1 });
+		});
+	});
+
+	describe('getTimeFrame()', () => {
+		it('returns frame for given time', () => {
+			expect(getTimeFrame(0, 6, 4)).equal(0);
+			expect(getTimeFrame(500, 6, 4)).equal(3);
+			expect(getTimeFrame(1000, 6, 4)).equal(2);
+		});
+
+		it('returns valid frame for timestamps that overflow 32 bit integers', () => {
+			const time = Date.UTC(2026, 11, 3);
+
+			for (let i = 0; i < 12; i++) {
+				const t = time + i * 1000 / 6;
+				expect(getTimeFrame(t, 6, 4)).equal(Math.floor(t / 1000 * 6) % 4);
+			}
+		});
+
+		it('returns positive frame for negative time', () => {
+			expect(getTimeFrame(-1000, 6, 4)).equal(2);
 		});
 	});
 

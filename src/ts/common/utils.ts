@@ -168,6 +168,11 @@ export function toInt(value: any): number {
 	return value | 0;
 }
 
+export function getTimeFrame(timeMs: number, fps: number, frames: number): number {
+	const frame = Math.floor((timeMs / 1000) * fps) % frames;
+	return frame < 0 ? frame + frames : frame;
+}
+
 export function dispose<T extends { dispose(): void; }>(obj: T | undefined): undefined {
 	if (obj) {
 		obj.dispose();

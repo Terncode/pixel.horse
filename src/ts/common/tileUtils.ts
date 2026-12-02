@@ -6,7 +6,7 @@ import {
 import * as sprites from '../generated/sprites';
 import { getRegionTile, getRegionElevation, setRegionTile, getRegionTileIndex, setRegionTileDirty, doRelativeToRegion, getRegionGlobal } from './region';
 import { tileWidth, tileHeight, tileElevation, WATER_FPS, REGION_SIZE, WATER_HEIGHT } from './constants';
-import { clamp, toInt, at, invalidEnumReturn } from './utils';
+import { clamp, toInt, at, invalidEnumReturn, getTimeFrame } from './utils';
 import { isAreaVisible } from './camera';
 import { WHITE } from './colors';
 import { releasePalette } from '../graphics/paletteManager';
@@ -604,8 +604,7 @@ export function getTileHeight(
 		return 0.5;
 	}
 	else if (typeNumber === TileTypeNumber.Boat) {
-		const frame = ((gameTime / 1000) * WATER_FPS) | 0;
-		return waterHeight[frame % waterHeight.length];
+		return waterHeight[getTimeFrame(gameTime, WATER_FPS, waterHeight.length)];
 	}
 
 	return 0;
